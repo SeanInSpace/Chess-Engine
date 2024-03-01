@@ -1,7 +1,7 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=6 format=3 uid="uid://6b6agobgboc2"]
 
 [ext_resource type="Script" path="res://Scripts/Engine/ChessEngine.cs" id="1_mn5ag"]
-[ext_resource type="PackedScene" path="res://Main/camera_2d.tscn" id="2_7sgjk"]
+[ext_resource type="PackedScene" uid="uid://cfmnfs3vfh8ki" path="res://Main/camera_2d.tscn" id="2_7sgjk"]
 [ext_resource type="Script" path="res://Scripts/Engine/ChessBoard.cs" id="3_xbcro"]
 [ext_resource type="Texture2D" path="res://Assets/Pieces/ChessPieces/WhitePawn.png" id="4_clk1n"]
 [ext_resource type="Texture2D" path="res://Assets/Pieces/ChessPieces/BlackPawn.png" id="5_1dlkg"]

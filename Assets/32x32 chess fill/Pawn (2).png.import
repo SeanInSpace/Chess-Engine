@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://vyoy71aoxl2b"
-path="res://.godot/imported/Castle (2).png-72738ee85ce994f7970e43b65b61e58f.ctex"
+uid="uid://hccr7uhsq3c3"
+path="res://.godot/imported/Pawn (2).png-13fc6ced851a201587745d6837ecab5c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Main/pieces/32x32 chess fill/Castle (2).png"
-dest_files=["res://.godot/imported/Castle (2).png-72738ee85ce994f7970e43b65b61e58f.ctex"]
+source_file="res://Assets/32x32 chess fill/Pawn (2).png"
+dest_files=["res://.godot/imported/Pawn (2).png-13fc6ced851a201587745d6837ecab5c.ctex"]
 
 [params]
 

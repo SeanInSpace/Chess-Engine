@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cdedr3fj75wy0"
-path="res://.godot/imported/Queen (1).png-61764309cd74cc01ee09000e18680157.ctex"
+uid="uid://bef6tdvtpin5s"
+path="res://.godot/imported/BlackBishop.png-83e27e02caf9dafb7458dbbaf04107e1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Main/pieces/32x32 chess fill/Queen (1).png"
-dest_files=["res://.godot/imported/Queen (1).png-61764309cd74cc01ee09000e18680157.ctex"]
+source_file="res://Main/Pieces/ChessPieces/BlackBishop.png"
+dest_files=["res://.godot/imported/BlackBishop.png-83e27e02caf9dafb7458dbbaf04107e1.ctex"]
 
 [params]
 

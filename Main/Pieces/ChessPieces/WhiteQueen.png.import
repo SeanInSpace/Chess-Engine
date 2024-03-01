@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://hccr7uhsq3c3"
-path="res://.godot/imported/Pawn (2).png-253462c7837216a665e5aeb468487d75.ctex"
+uid="uid://dkede1gullxun"
+path="res://.godot/imported/WhiteQueen.png-50d9d2d979435fda3e58effdaffa5e83.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Main/pieces/32x32 chess fill/Pawn (2).png"
-dest_files=["res://.godot/imported/Pawn (2).png-253462c7837216a665e5aeb468487d75.ctex"]
+source_file="res://Main/Pieces/ChessPieces/WhiteQueen.png"
+dest_files=["res://.godot/imported/WhiteQueen.png-50d9d2d979435fda3e58effdaffa5e83.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bef6tdvtpin5s"
-path="res://.godot/imported/BlackBishop.png-624975468d8feaf877af08e8e5f55030.ctex"
+uid="uid://dj573ey3dk2yq"
+path="res://.godot/imported/WhiteKing.png-4db3536695688dbeb9d9c7b6813ce745.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Pieces/ChessPieces/BlackBishop.png"
-dest_files=["res://.godot/imported/BlackBishop.png-624975468d8feaf877af08e8e5f55030.ctex"]
+source_file="res://Main/Pieces/ChessPieces/WhiteKing.png"
+dest_files=["res://.godot/imported/WhiteKing.png-4db3536695688dbeb9d9c7b6813ce745.ctex"]
 
 [params]
 

@@ -17,20 +17,15 @@ public abstract partial class ChessPiece : Sprite2D {
 	protected List<IMove> allowedMoves;
 	protected int moveCount;
 
-	// Constructor
 	public ChessPiece (PieceType type, PieceColor color, Vector2 position, ChessEngine engine) {
 		this.type = type;
 		this.color = color;
 		this.position = position;
 		this.engine = engine;
 		allowedMoves = new List<IMove> ();
-		Texture = ResourceLoader.Load<Texture2D> ($"res://Assets/Pieces/ChessPieces/{color}{type}.png");
+		Texture = ResourceLoader.Load<Texture2D> ($"res://Main/Pieces/ChessPieces/{color}{type}.png");
 	}
 
-	// Public Properties
-	public bool HasMoved { get; private set; } = false;
-
-	// Public Methods
 	public PieceType GetPieceType () {
 		return type;
 	}
@@ -49,7 +44,7 @@ public abstract partial class ChessPiece : Sprite2D {
 
 	public virtual bool CanMoveTo (Vector2 newPosition) {
 		if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, engine))) {
-			MarkAsMoved ();
+			IncrementMoveCount ();
 			return true;
 		}
 		return false;
@@ -65,10 +60,6 @@ public abstract partial class ChessPiece : Sprite2D {
 
 	public void ClearAllMoves () {
 		allowedMoves.Clear ();
-	}
-
-	public void MarkAsMoved () {
-		HasMoved = false;
 	}
 
 	public void Flip () {

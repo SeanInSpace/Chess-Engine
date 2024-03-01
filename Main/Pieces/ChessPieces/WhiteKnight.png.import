@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://iluhut072o03"
-path="res://.godot/imported/King (2).png-a5569b4832c904a05d7a0aa317b233d9.ctex"
+uid="uid://bgk1achtovuri"
+path="res://.godot/imported/WhiteKnight.png-e2df9df8079f0af253d2279d50fc9bb7.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Main/pieces/32x32 chess fill/King (2).png"
-dest_files=["res://.godot/imported/King (2).png-a5569b4832c904a05d7a0aa317b233d9.ctex"]
+source_file="res://Main/Pieces/ChessPieces/WhiteKnight.png"
+dest_files=["res://.godot/imported/WhiteKnight.png-e2df9df8079f0af253d2279d50fc9bb7.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rjm2dpntciwf"
-path="res://.godot/imported/Knight (2).png-addece3bfeff1931f92c11c11549859e.ctex"
+uid="uid://d4h4tkf7faoep"
+path="res://.godot/imported/WhitePawn.png-b97d66f711368b06c4c5a30a84cab694.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Main/pieces/32x32 chess fill/Knight (2).png"
-dest_files=["res://.godot/imported/Knight (2).png-addece3bfeff1931f92c11c11549859e.ctex"]
+source_file="res://Main/Pieces/ChessPieces/WhitePawn.png"
+dest_files=["res://.godot/imported/WhitePawn.png-b97d66f711368b06c4c5a30a84cab694.ctex"]
 
 [params]
 

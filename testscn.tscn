@@ -1,0 +1,11 @@
+[gd_scene load_steps=2 format=3 uid="uid://dbtgahd0dmq1"]
+
+[ext_resource type="Texture2D" path="res://Assets/Pieces/ChessPieces/WhitePawn.png" id="1_7eqb1"]
+
+[node name="Testscn" type="Node2D"]
+
+[node name="WhitePawn" type="Sprite2D" parent="."]
+modulate = Color(0.164706, 0.164706, 0.164706, 1)
+position = Vector2(915, 376)
+scale = Vector2(0.2, 0.2)
+texture = ExtResource("1_7eqb1")

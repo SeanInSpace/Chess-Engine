@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cx7lfqa1ns6xs"
-path="res://.godot/imported/BlackKing.png-3b0f5ae509d2e68a5ad2e663c76be83a.ctex"
+uid="uid://byc8lmjx34k6r"
+path="res://.godot/imported/BlackRook.png-f5f7b1a58c4b7761d1f1490731ae55be.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Pieces/ChessPieces/BlackKing.png"
-dest_files=["res://.godot/imported/BlackKing.png-3b0f5ae509d2e68a5ad2e663c76be83a.ctex"]
+source_file="res://Main/Pieces/ChessPieces/BlackRook.png"
+dest_files=["res://.godot/imported/BlackRook.png-f5f7b1a58c4b7761d1f1490731ae55be.ctex"]
 
 [params]
 

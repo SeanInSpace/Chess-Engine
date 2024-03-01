@@ -26,6 +26,15 @@ public partial class ChessEngine : Node2D {
 	selectedPiecePosition = null;
   }
 
+	  public override void _Ready () {
+	ChessBoard chessBoard = new ChessBoard ();
+	AddChild (chessBoard);
+	FlipPieces ();
+	CreateStartingLayout ();
+	CreatePieceSprites ();
+	debugMovePieces = (DebugMovePieces)GetNode("Camera2D/CanvasLayer/GridContainer/CheckButton");
+  }
+
   public void CreateStartingLayout () {
 	string[] fenParts = startingFEN.Split (' ');
 	string boardFEN = fenParts[0];
@@ -140,19 +149,12 @@ public partial class ChessEngine : Node2D {
 	currentPlayer = currentPlayer == Player.White ? Player.Black : Player.White;
   }
 
-  public override void _Ready () {
-	ChessBoard chessBoard = new ChessBoard ();
-	AddChild (chessBoard);
-	FlipPieces ();
-	CreateStartingLayout ();
-	CreatePieceSprites ();
-	debugMovePieces = (DebugMovePieces)GetNode("Camera2D/CanvasLayer/GridContainer/CheckButton");
-  }
+
 
   public void HighlightPiece(ChessPiece piece)
   {
-	// Change the modulate property of the sprite to highlight the piece
-	piece.Modulate = new Color(1, 1, 1, 1); // white color
+	  Color whiteColor = new Color(1, 1, 1, 1);
+	  piece.Modulate = whiteColor;
   }
 
   public void UnhighlightPiece(ChessPiece piece)

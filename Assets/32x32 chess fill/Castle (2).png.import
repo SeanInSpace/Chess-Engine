@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c42007bk7q2u0"
-path="res://.godot/imported/Queen (2).png-89d21c83a180ba65498127f0a2cd9f80.ctex"
+uid="uid://vyoy71aoxl2b"
+path="res://.godot/imported/Castle (2).png-d584be2815248b30dfa25e0e0d8fdaee.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Main/pieces/32x32 chess fill/Queen (2).png"
-dest_files=["res://.godot/imported/Queen (2).png-89d21c83a180ba65498127f0a2cd9f80.ctex"]
+source_file="res://Assets/32x32 chess fill/Castle (2).png"
+dest_files=["res://.godot/imported/Castle (2).png-d584be2815248b30dfa25e0e0d8fdaee.ctex"]
 
 [params]
 

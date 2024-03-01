@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mt2hv8r0iw7"
-path="res://.godot/imported/WhiteRook.png-63450ac2712d658e9e370b04bbeaf20e.ctex"
+uid="uid://tq62slldgvn8"
+path="res://.godot/imported/BlackPawn.png-5c9a98ab89873caba2f1c5e5e5b944db.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Pieces/ChessPieces/WhiteRook.png"
-dest_files=["res://.godot/imported/WhiteRook.png-63450ac2712d658e9e370b04bbeaf20e.ctex"]
+source_file="res://Main/Pieces/ChessPieces/BlackPawn.png"
+dest_files=["res://.godot/imported/BlackPawn.png-5c9a98ab89873caba2f1c5e5e5b944db.ctex"]
 
 [params]
 

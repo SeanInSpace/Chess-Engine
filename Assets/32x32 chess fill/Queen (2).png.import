@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://tq62slldgvn8"
-path="res://.godot/imported/BlackPawn.png-7e58901a13d6dc97b917574aad800f21.ctex"
+uid="uid://c42007bk7q2u0"
+path="res://.godot/imported/Queen (2).png-cfa3b1668356214d8c1a409cf64bf28c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://Assets/Pieces/ChessPieces/BlackPawn.png"
-dest_files=["res://.godot/imported/BlackPawn.png-7e58901a13d6dc97b917574aad800f21.ctex"]
+source_file="res://Assets/32x32 chess fill/Queen (2).png"
+dest_files=["res://.godot/imported/Queen (2).png-cfa3b1668356214d8c1a409cf64bf28c.ctex"]
 
 [params]
 

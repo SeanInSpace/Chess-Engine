@@ -1,5 +1,3 @@
-using System;
-using System.Diagnostics;
 using Godot;
 
 public partial class CameraController : Camera2D {
@@ -10,6 +8,7 @@ public partial class CameraController : Camera2D {
   public override void _Ready () {
     UpdateZoom ();
     CenterCamera ();
+    FlipCameraView ();
   }
 
   private void UpdateZoom () {
@@ -40,6 +39,10 @@ public partial class CameraController : Camera2D {
     targetZoom -= 0.1f;
     Zoom = new Vector2 (targetZoom, targetZoom);
   }
+
+    private void FlipCameraView () {
+      Scale = new Vector2(Scale.X, -Scale.Y);
+    }
 
   public override void _Input (InputEvent @event) {
 
