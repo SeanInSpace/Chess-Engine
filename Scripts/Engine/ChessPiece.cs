@@ -44,7 +44,6 @@ public abstract partial class ChessPiece : Sprite2D {
 
 	public virtual bool CanMoveTo (Vector2 newPosition) {
 		if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, engine))) {
-			IncrementMoveCount ();
 			return true;
 		}
 		return false;

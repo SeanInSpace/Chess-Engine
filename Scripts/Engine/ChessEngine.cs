@@ -99,7 +99,6 @@ public partial class ChessEngine : Node2D {
 		  targetPiece.QueueFree(); // Free the node if not needed anymore
 	  }
 		selectedPiece.IncrementMoveCount();
-		GD.Print("Move count: " + selectedPiece.GetMoveCount());
 	  board[toX][toY] = selectedPiece;
 	  board[fromX][fromY] = null;
 	  board[toX][toY].Position = new Vector2(toX * SquareSize + PieceOffset, toY * SquareSize + PieceOffset);

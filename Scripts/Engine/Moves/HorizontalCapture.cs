@@ -8,10 +8,7 @@ public class HorizontalCapture : IMove {
 		int newY = (int) newPosition.Y;
 		int newX = (int) newPosition.X;
 
-		// The piece should only move horizontally
 		if (currentY != newY) return false;
-
-		// Check if the destination square has an opponent's piece
 		ChessPiece currentPiece = engine.GetPiece (currentX, currentY);
 		ChessPiece targetPiece = engine.GetPiece (newX, newY);
 

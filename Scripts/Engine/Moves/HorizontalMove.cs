@@ -14,13 +14,11 @@ public class HorizontalMove : IMove {
         int currentY = (int) currentPosition.Y;
         int newX = (int) newPosition.X;
         int newY = (int) newPosition.Y;
-        // Check if the new location has a piece, if so return false
         if (engine.GetPiece (newX, newY) != null) return false;
-        // Make sure the piece is not moving more than the expected distance forward
-        if (Math.Abs (newX - currentX) > distance) return false; // The piece is moving too far
+        if (Math.Abs (newX - currentX) > distance) return false;
 
-        if (currentY != newY) return false; // Not moving horizontally
-        if (IsPieceBlockingPath (currentX, currentY, newX, engine)) return false; // There is a piece blocking the path
+        if (currentY != newY) return false;
+        if (IsPieceBlockingPath (currentX, currentY, newX, engine)) return false;
 
         return true;
     }

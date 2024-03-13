@@ -25,6 +25,7 @@ public class ForwardDiagonalCapture : IMove {
       IsMovingInCorrectDirection (newY, currentY, pieceColor) &&
       !IsPieceBlockingPath (currentX, newX, currentY, newY, engine) &&
       IsValidTarget (newX, newY, pieceColor, engine);
+
   }
 
   private static bool IsMovingDiagonally (int currentX, int newX, int currentY, int newY) {

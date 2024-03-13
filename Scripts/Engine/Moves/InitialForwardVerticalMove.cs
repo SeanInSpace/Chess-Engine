@@ -13,9 +13,12 @@ public class InitialForwardVerticalMove : IMove {
 		int currentY = (int) currentPosition.Y;
 		int newX = (int) newPosition.X;
 		int newY = (int) newPosition.Y;
+		ChessPiece currentPiece = engine.GetPiece (currentX, currentY);
+		PieceColor pieceColor = currentPiece.GetColor ();
 
 		return currentPosition != newPosition &&
-			IsMovingForward (currentX, newX, currentY, newY) &&
+			IsFirstMove(currentPiece) &&
+			IsMovingInCorrectDirection (newY, currentY, pieceColor) &&
 			IsMovingWithinDistance (newY, currentY) &&
 			!IsPieceBlockingPath (currentX, currentY, newY, engine) &&
 			IsValidTarget (newX, newY, engine);
@@ -25,9 +28,14 @@ public class InitialForwardVerticalMove : IMove {
 		return currentPiece.GetMoveCount () == 0;
 	}
 
-	private static bool IsMovingForward (int currentX, int newX, int currentY, int newY) {
-		return currentX == newX && newY > currentY;
-	}
+  private bool IsMovingInCorrectDirection (int newY, int currentY, PieceColor pieceColor) {
+    int expectedYChange = pieceColor == PieceColor.White ? distance : -distance;
+    if (pieceColor == PieceColor.White) {
+      return newY - currentY >= expectedYChange;
+    } else {
+      return newY - currentY <= expectedYChange;
+    }
+  }
 	private bool IsMovingWithinDistance (int newY, int currentY) {
 		return Math.Abs (newY - currentY) <= distance;
 	}

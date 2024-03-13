@@ -10,10 +10,8 @@ public class ForwardMove : IMove {
 
 	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
 		if (currentPosition == newPosition) return false; // The positions are the same
-
 		int currentX = (int) currentPosition.X;
 		int currentY = (int) currentPosition.Y;
-
 		int newX = (int) newPosition.X;
 		int newY = (int) newPosition.Y;
 
