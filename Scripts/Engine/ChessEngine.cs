@@ -160,25 +160,6 @@ public partial class ChessEngine : Node2D {
 		isAIThinking = false;
 	}
 
-	public void HandleSquareClick (Vector2 boardPosition) {
-		// Get the piece at the clicked position
-		ChessPiece piece = GetPiece ((int) boardPosition.X, (int) boardPosition.Y);
-		if (piece != null && piece.GetColor () == currentPlayer) {
-			// Highlight the selected piece
-			HighlightPiece (piece);
-			// Get possible moves for the selected piece
-			List<Vector2> possibleMoves = GetPossiblePieceMoves (piece);
-			foreach (var move in possibleMoves) {
-				HighlightSquareAtPosition (move);
-			}
-		} else {
-			// Unhighlight all pieces and squares
-			ResetSquareHighlights ();
-			UnhighlightPiece (selectedPiece);
-			selectedPiece = null;
-		}
-	}
-
 	////////////////////////////////////////////////////////////////////////
 	/////////////////////////////// Chess AI ///////////////////////////////
 	////////////////////////////////////////////////////////////////////////

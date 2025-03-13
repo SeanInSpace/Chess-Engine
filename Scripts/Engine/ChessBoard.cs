@@ -38,11 +38,6 @@ public partial class ChessBoard : Node2D {
       Vector2 mousePosition = GetViewport ().GetMousePosition ();
       int clickCount = ChessBoard.clickCounter++;
       GD.Print ("MousePOS: " + mousePosition + " Count: " + clickCount);
-      // Convert mouse position to board position
-      Vector2 boardPosition = new Vector2 ((int) (mousePosition.X / SquareSize), (int) (mousePosition.Y / SquareSize));
-      // Call ChessEngine to handle the move
-      var chessEngine = GetNode<ChessEngine> ("../ChessEngine");
-      chessEngine.HandleSquareClick (boardPosition);
     }
   }
 
