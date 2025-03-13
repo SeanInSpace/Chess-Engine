@@ -3,8 +3,8 @@
 [ext_resource type="Script" path="res://Scripts/Engine/ChessEngine.cs" id="1_mn5ag"]
 [ext_resource type="PackedScene" uid="uid://cfmnfs3vfh8ki" path="res://Main/camera_2d.tscn" id="2_7sgjk"]
 [ext_resource type="Script" path="res://Scripts/Engine/ChessBoard.cs" id="3_xbcro"]
-[ext_resource type="Texture2D" path="res://Assets/Pieces/ChessPieces/WhitePawn.png" id="4_clk1n"]
-[ext_resource type="Texture2D" path="res://Assets/Pieces/ChessPieces/BlackPawn.png" id="5_1dlkg"]
+[ext_resource type="Texture2D" uid="uid://d4h4tkf7faoep" path="res://Main/Pieces/ChessPieces/WhitePawn.png" id="4_clk1n"]
+[ext_resource type="Texture2D" uid="uid://tq62slldgvn8" path="res://Main/Pieces/ChessPieces/BlackPawn.png" id="5_1dlkg"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_mn5ag")

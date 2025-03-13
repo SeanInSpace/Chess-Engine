@@ -8,7 +8,7 @@ public partial class CameraController : Camera2D {
   public override void _Ready () {
     UpdateZoom ();
     CenterCamera ();
-    FlipCameraView ();
+    //FlipCameraView ();
   }
 
   private void UpdateZoom () {
@@ -22,7 +22,6 @@ public partial class CameraController : Camera2D {
 
     targetZoom = Mathf.Min (zoomX, zoomY);
     Zoom = new Vector2 (targetZoom, targetZoom);
-
   }
 
   private void CenterCamera () {
@@ -41,13 +40,16 @@ public partial class CameraController : Camera2D {
   }
 
     private void FlipCameraView () {
-      Scale = new Vector2(Scale.X, -Scale.Y);
+      Zoom = new Vector2(Zoom.X, Zoom.Y * -1);
     }
 
   public override void _Input (InputEvent @event) {
 
     if (@event.IsActionPressed ("centerCamera")) {
       CenterCamera ();
+    }
+    if (@event.IsActionPressed ("flipCamera")) {
+      FlipCameraView ();
     }
     if (@event.IsActionPressed ("increaseZoom")) {
       IncreaseZoom ();

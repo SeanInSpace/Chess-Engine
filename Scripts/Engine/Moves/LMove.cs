@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Godot;
 public class LMove : IMove {
   private int forward;
@@ -9,24 +10,39 @@ public class LMove : IMove {
     this.sideways = sideways;
   }
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
+  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+    if (currentPosition == newPosition) return false;
+
     int currentX = (int) currentPosition.X;
     int currentY = (int) currentPosition.Y;
     int newX = (int) newPosition.X;
     int newY = (int) newPosition.Y;
 
-    return currentPosition != newPosition &&
-      IsMovingInLShape (currentX, newX, currentY, newY) &&
-      IsValidTarget (newX, newY, engine);
+    return IsValidLMove (currentX, currentY, newX, newY) && IsValidTarget (newX, newY, bitboard, piece.GetColor());
   }
 
-  private bool IsMovingInLShape (int currentX, int newX, int currentY, int newY) {
-    return (Math.Abs (newX - currentX) == forward && Math.Abs (newY - currentY) == sideways) ||
-      (Math.Abs (newX - currentX) == sideways && Math.Abs (newY - currentY) == forward);
+  private bool IsValidLMove (int currentX, int currentY, int newX, int newY) {
+    int deltaX = Math.Abs (newX - currentX);
+    int deltaY = Math.Abs (newY - currentY);
+
+    return (deltaX == 1 && deltaY == 2) || (deltaX == 2 && deltaY == 1);
   }
 
-  private static bool IsValidTarget (int newX, int newY, ChessEngine engine) {
-    ChessPiece targetPiece = engine.GetPiece (newX, newY);
-    return targetPiece == null;
+  private bool IsValidTarget (int newX, int newY, Bitboard bitboard, PlayerColor pieceColor) {
+    return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
   }
+    public List<Vector2> CalculateMoveOffsets()
+    {
+        return new List<Vector2>
+        {
+            new Vector2(-2, -1), // Down 2, Left 1
+            new Vector2(-2, 1),  // Down 2, Right 1
+            new Vector2(-1, -2), // Down 1, Left 2
+            new Vector2(-1, 2),  // Down 1, Right 2
+            new Vector2(1, -2),  // Up 1, Left 2
+            new Vector2(1, 2),   // Up 1, Right 2
+            new Vector2(2, -1),  // Up 2, Left 1
+            new Vector2(2, 1)    // Up 2, Right 1
+        };
+    }
 }

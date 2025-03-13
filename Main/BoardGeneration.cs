@@ -18,8 +18,11 @@ public partial class BoardGeneration : Node2D {
   private ImageTexture BoardTexture;
 
   public override void _Ready () {
+    GD.Print ("BoardGeneration._Ready() is called"); // Add print statement
     BaseNoise = new FastNoiseLite ();
     CellPositionOffset = new Vector2 (SquareSize, SquareSize);
+    GD.Print ("BoardSizeXY: ", BoardSizeXY);
+    GD.Print ("cell_container: ", cell_container);
     InitNoise ();
   }
 

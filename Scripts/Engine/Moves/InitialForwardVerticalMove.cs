@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic; // Added using directive
 using Godot;
 
 public class InitialForwardVerticalMove : IMove {
@@ -8,52 +9,59 @@ public class InitialForwardVerticalMove : IMove {
 		this.distance = distance;
 	}
 
-	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
+	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
 		int currentX = (int) currentPosition.X;
 		int currentY = (int) currentPosition.Y;
 		int newX = (int) newPosition.X;
 		int newY = (int) newPosition.Y;
-		ChessPiece currentPiece = engine.GetPiece (currentX, currentY);
-		PieceColor pieceColor = currentPiece.GetColor ();
+		//ChessPiece currentPiece = engine.GetPiece (currentX, currentY); // No longer needed
+		PlayerColor pieceColor = piece.GetColor();
 
 		return currentPosition != newPosition &&
-			IsFirstMove(currentPiece) &&
+			IsFirstMove (piece) && // Pass ChessPiece instance
 			IsMovingInCorrectDirection (newY, currentY, pieceColor) &&
 			IsMovingWithinDistance (newY, currentY) &&
-			!IsPieceBlockingPath (currentX, currentY, newY, engine) &&
-			IsValidTarget (newX, newY, engine);
+			!IsPieceBlockingPath (currentX, currentY, newY, bitboard) && // Modified for Bitboard
+			IsValidTarget (newX, newY, bitboard); // Modified for Bitboard
 
 	}
-	private static bool IsFirstMove (ChessPiece currentPiece) {
-		return currentPiece.GetMoveCount () == 0;
+	private static bool IsFirstMove (ChessPiece piece) { // Receive ChessPiece parameter
+		return piece.GetMoveCount () == 0; // Check move count using piece parameter
+		//return true; // Placeholder: always true for now
 	}
 
-  private bool IsMovingInCorrectDirection (int newY, int currentY, PieceColor pieceColor) {
-    int expectedYChange = pieceColor == PieceColor.White ? distance : -distance;
-    if (pieceColor == PieceColor.White) {
-      return newY - currentY >= expectedYChange;
-    } else {
-      return newY - currentY <= expectedYChange;
-    }
-  }
+	private bool IsMovingInCorrectDirection (int newY, int currentY, PlayerColor pieceColor) {
+		int expectedYChange = pieceColor == PlayerColor.White ? -distance : distance;
+		return (pieceColor == PlayerColor.White && (newY - currentY) == expectedYChange) || (pieceColor == PlayerColor.Black && (newY - currentY) == expectedYChange);
+	}
 	private bool IsMovingWithinDistance (int newY, int currentY) {
 		return Math.Abs (newY - currentY) <= distance;
 	}
-	private static bool IsPieceBlockingPath (int currentX, int currentY, int newY, ChessEngine engine) {
+	private static bool IsPieceBlockingPath (int currentX, int currentY, int newY, Bitboard bitboard) // Modified for Bitboard
+	{
 		int yDirection = newY > currentY ? 1 : -1;
 
 		int y = currentY + yDirection;
 
 		while (y != newY) {
-			ChessPiece piece = engine.GetPiece (currentX, y);
-			if (piece != null) return true;
+			if (bitboard.HasAnyPiece (currentX, y, PlayerColor.White) || bitboard.HasAnyPiece (currentX, y, PlayerColor.Black)) return true; // Modified for Bitboard
 			y += yDirection;
 		}
 
 		return false;
 	}
-	private static bool IsValidTarget (int newX, int newY, ChessEngine engine) {
-		ChessPiece targetPiece = engine.GetPiece (newX, newY);
-		return targetPiece == null;
-	}
+		private static bool IsValidTarget (int newX, int newY, Bitboard bitboard) // Modified for Bitboard
+		{
+			// Modified for Bitboard target validation
+			return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
+		}
+
+   public List<Vector2> CalculateMoveOffsets()
+    {
+        List<Vector2> moveOffsets = new List<Vector2>();
+        int direction = (distance > 0) ? -1 : 1; // Adjust direction based on distance, -1 for white, 1 for black
+        moveOffsets.Add(new Vector2(0, direction * Math.Abs(distance))); // Forward move
+        moveOffsets.Add(new Vector2(0, direction * Math.Abs(distance) * 2)); // Initial double move
+        return moveOffsets;
+    }
 }
