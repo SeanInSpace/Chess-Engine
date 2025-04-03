@@ -85,7 +85,7 @@ public partial class CameraController : Camera2D {
     if (targetZoom <= 0) targetZoom = 0.1f; // Prevent zoom from being zero or negative
 
     Zoom = new Vector2 (targetZoom, targetZoom);
-    // GD.Print ($"CameraController: Updated zoom to {Zoom} based on screen {screenSize} and board ({boardPixelWidth}x{boardPixelHeight})");
+    GD.Print ($"CameraController: Updated zoom to {Zoom} based on screen {screenSize} and board ({boardPixelWidth}x{boardPixelHeight})");
   }
 
   /// <summary>
@@ -111,7 +111,7 @@ public partial class CameraController : Camera2D {
     targetZoom *= 1.2f; // Increase zoom by 20%
     // Add limits if desired: targetZoom = Mathf.Min(targetZoom, MAX_ZOOM_VALUE);
     Zoom = new Vector2 (targetZoom, targetZoom);
-    GD.Print ($"CameraController: Increased zoom to {Zoom}");
+    // GD.Print ($"CameraController: Increased zoom to {Zoom}");
   }
   private void DecreaseZoom () {
     // Zooming out means *decreasing* the Zoom value for Camera2D
@@ -119,7 +119,7 @@ public partial class CameraController : Camera2D {
     // Add limits if desired: targetZoom = Mathf.Max(targetZoom, MIN_ZOOM_VALUE);
     if (targetZoom <= 0.01f) targetZoom = 0.01f; // Prevent extreme zoom out
     Zoom = new Vector2 (targetZoom, targetZoom);
-    GD.Print ($"CameraController: Decreased zoom to {Zoom}");
+    // GD.Print ($"CameraController: Decreased zoom to {Zoom}");
   }
 
   // --- Camera Flip --- (Use with caution, can be disorienting)
