@@ -1,3 +1,4 @@
+//BitBoard.cs
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -36,7 +37,7 @@ public class Bitboard {
   }
 
   // Clear any piece at the specified square for the given player
-  private void ClearPosition (int x, int y, PlayerColor player) {
+  public void ClearPosition (int x, int y, PlayerColor player) {
     int index = y * Width + x;
     ulong mask = ~(1UL << index); // Invert the mask to clear the bit
     foreach (var pieceType in pieces[player].Keys) {
@@ -52,7 +53,6 @@ public class Bitboard {
   }
 
   // Add methods for moving pieces, checking occupancy, etc.
-
 
   public PlayerColor GetPieceColor (int x, int y) {
     foreach (PlayerColor player in Enum.GetValues (typeof (PlayerColor))) {

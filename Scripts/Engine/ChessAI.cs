@@ -165,7 +165,7 @@ public class ChessAI {
       foreach (var move in orderedMoves) {
         engine.MakeMove (move);
         int score = -Negamax (currentDepth - 1, -beta, -alpha, GetOpponent (aiPlayer));
-        engine.UndoMove (move);
+        engine.UndoMove ();
 
         if (score > highestScore) {
           highestScore = score;
@@ -251,7 +251,7 @@ public class ChessAI {
     foreach (var move in legalMoves) {
       engine.MakeMove (move);
       int score = -Negamax (depth - 1, -beta, -alpha, GetOpponent (playerColor));
-      engine.UndoMove (move);
+      engine.UndoMove ();
 
       if (score > bestScore) {
         bestScore = score;
@@ -305,7 +305,7 @@ public class ChessAI {
     foreach (var move in captures) {
       engine.MakeMove (move);
       int score = -QuiescenceSearch (-beta, -alpha, GetOpponent (playerColor));
-      engine.UndoMove (move);
+      engine.UndoMove ();
 
       if (score >= beta) {
         return beta;

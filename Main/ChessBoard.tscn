@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=3 uid="uid://dltth7k8vybbs"]
+
+[ext_resource type="Script" uid="uid://cddhbih2xu5ae" path="res://Scripts/Engine/ChessBoard.cs" id="1_o8snx"]
+[ext_resource type="PackedScene" uid="uid://dric38xhshjyf" path="res://Main/SquareTile.tscn" id="2_vvrfb"]
+
+[node name="ChessBoard" type="Node2D"]
+position = Vector2(-1, 0)
+script = ExtResource("1_o8snx")
+SquareTileScene = ExtResource("2_vvrfb")
+
+[node name="Background" type="ColorRect" parent="."]
+z_index = -10
+offset_right = 272.0
+offset_bottom = 272.0
+color = Color(0.570432, 0.960889, 0.934747, 1)
+
+[node name="Border" type="ColorRect" parent="."]
+z_index = -20
+offset_left = -20.0
+offset_top = -20.0
+offset_right = 292.0
+offset_bottom = 292.0
+color = Color(0.0603598, 4.06915e-05, 0.1057, 1)

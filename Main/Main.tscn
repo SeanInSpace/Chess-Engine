@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3 uid="uid://mdggxb0c7nc4"]
+[gd_scene load_steps=7 format=3 uid="uid://mdggxb0c7nc4"]
 
 [ext_resource type="Script" uid="uid://d4co4dgvsh02c" path="res://Scripts/Engine/ChessEngine.cs" id="1_ji4js"]
 [ext_resource type="Script" uid="uid://mdy7lk73ggf8" path="res://Scripts/Engine/CameraController.cs" id="2_0hf41"]
 [ext_resource type="Script" uid="uid://cc0165joualdq" path="res://Scripts/Engine/UI Scripts/DebugMovePieces.cs" id="3_biv5v"]
 [ext_resource type="Script" uid="uid://8734coekmajq" path="res://Scripts/Engine/UI Scripts/ToggleWhiteAI.cs" id="4_6aewd"]
 [ext_resource type="Script" uid="uid://gm1frvocerlq" path="res://Scripts/Engine/UI Scripts/ToggleBlackAI.cs" id="5_u2i7p"]
+[ext_resource type="PackedScene" uid="uid://dltth7k8vybbs" path="res://Main/ChessBoard.tscn" id="6_u2i7p"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ji4js")
@@ -13,6 +14,7 @@ script = ExtResource("1_ji4js")
 position = Vector2(576, 324)
 rotation = 0.226893
 script = ExtResource("2_0hf41")
+ChessBoardNodePath = NodePath("../ChessBoard")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="Camera2D"]
 
@@ -36,6 +38,8 @@ script = ExtResource("4_6aewd")
 [node name="BlackAI" type="CheckButton" parent="Camera2D/CanvasLayer/GridContainer"]
 layout_mode = 2
 script = ExtResource("5_u2i7p")
+
+[node name="ChessBoard" parent="." instance=ExtResource("6_u2i7p")]
 
 [connection signal="toggled" from="Camera2D/CanvasLayer/GridContainer/DebugMovePieces" to="Camera2D/CanvasLayer/GridContainer/DebugMovePieces" method="OnToggled"]
 [connection signal="toggled" from="Camera2D/CanvasLayer/GridContainer/WhiteAI" to="Camera2D/CanvasLayer/GridContainer/WhiteAI" method="OnToggled"]

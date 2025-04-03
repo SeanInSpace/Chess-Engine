@@ -1,3 +1,4 @@
+//ChessPiece.cs
 using System;
 using System.Collections.Generic;
 using Godot;
@@ -41,9 +42,9 @@ public abstract partial class ChessPiece : Sprite2D {
 		this.position = newPosition;
 	}
 
- public virtual bool CanMoveTo (Vector2 newPosition) {
-  Bitboard bitboard = engine.GetBitboard (); // Assuming ChessEngine has a GetBitboard method
-  if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, bitboard, this))) {
+	public virtual bool CanMoveTo (Vector2 newPosition) {
+		Bitboard bitboard = engine.GetBitboard (); // Assuming ChessEngine has a GetBitboard method
+		if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, bitboard, this))) {
 			return true;
 		}
 		return false;
@@ -97,5 +98,18 @@ public abstract partial class ChessPiece : Sprite2D {
 
 	public virtual List<IMove> GetPossibleMoves (ChessEngine engine, Vector2 currentPosition) {
 		return new List<IMove> (); // Default implementation: no moves
+	}
+
+	// In ChessPiece.cs
+	public Vector2I GetBoardPositionI () {
+		// Assuming 'position' is currently Vector2 storing grid coords
+		return new Vector2I ((int) position.X, (int) position.Y);
+	}
+
+	// Ensure UpdatePosition can take Vector2I or handle conversion
+	public void UpdatePosition (Vector2I newPosition) // Add this overload or modify existing
+	{
+		this.position = new Vector2 (newPosition.X, newPosition.Y); // Store as Vector2 if needed internally
+		// Or change internal 'position' to be Vector2I
 	}
 }
