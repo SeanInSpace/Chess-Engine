@@ -85,7 +85,7 @@ public partial class CameraController : Camera2D {
     if (targetZoom <= 0) targetZoom = 0.1f; // Prevent zoom from being zero or negative
 
     Zoom = new Vector2 (targetZoom, targetZoom);
-    GD.Print ($"CameraController: Updated zoom to {Zoom} based on screen {screenSize} and board ({boardPixelWidth}x{boardPixelHeight})");
+    // GD.Print ($"CameraController: Updated zoom to {Zoom} based on screen {screenSize} and board ({boardPixelWidth}x{boardPixelHeight})");
   }
 
   /// <summary>

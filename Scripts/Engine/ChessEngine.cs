@@ -17,6 +17,7 @@ public partial class ChessEngine : Node2D {
 
 	// --- Configuration ---
 	private string startingFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+	private const float PieceScale = 0.24f; // Keep scale if needed, or adjust based on new asset size
 
 	// --- UI/Debug References (Ensure paths are correct in your scene) ---
 	private DebugMovePieces debugMovePieces;
@@ -274,7 +275,7 @@ public partial class ChessEngine : Node2D {
 		var piece = ChessPiece.FromFENChar (GetFENSymbol (type, color), new Vector2I (x, y), this);
 		if (piece != null) {
 			piece.Position = new Vector2 (x * squareSize + pieceOffset, y * squareSize + pieceOffset);
-			// piece.Scale = new Vector2(PieceScale, PieceScale); // Apply scale if needed
+			piece.Scale = new Vector2 (PieceScale, PieceScale); // Apply scale if needed
 			AddChild (piece);
 			board[y][x] = piece;
 		}
