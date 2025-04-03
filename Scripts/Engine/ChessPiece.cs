@@ -89,6 +89,17 @@ public abstract partial class ChessPiece : Sprite2D {
 				return null;
 		}
 	}
+	public List<IMove> GetAllowedMoves () // Add this getter
+	{
+		return allowedMoves;
+	}
+
+	public void DecrementMoveCount () // Add this method for UndoMove
+	{
+		if (moveCount > 0) {
+			moveCount--;
+		}
+	}
 	public int GetMoveCount () {
 		return moveCount;
 	}

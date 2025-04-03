@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Godot;
 
 public class DiagonalCapture : IMove {
-	private readonly int distance;
+	public readonly int distance;
 
 	public DiagonalCapture (int distance) {
 		this.distance = distance;
@@ -14,7 +14,7 @@ public class DiagonalCapture : IMove {
 		int currentY = (int) currentPosition.Y;
 		int newX = (int) newPosition.X;
 		int newY = (int) newPosition.Y;
-		PlayerColor pieceColor = piece.GetColor(); // Use piece.GetColor()
+		PlayerColor pieceColor = piece.GetColor (); // Use piece.GetColor()
 
 		return currentPosition != newPosition &&
 			IsMovingDiagonally (currentX, newX, currentY, newY) &&
@@ -50,17 +50,15 @@ public class DiagonalCapture : IMove {
 	private bool IsValidTarget (int newX, int newY, Bitboard bitboard, PlayerColor pieceColor) // Modified for Bitboard
 	{
 		// Modified for Bitboard target validation
-		PlayerColor targetPieceColor = bitboard.GetPieceColor(newX, newY);
+		PlayerColor targetPieceColor = bitboard.GetPieceColor (newX, newY);
 		return targetPieceColor != pieceColor;
 	}
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        return new List<Vector2>
-        {
-            new Vector2(-1, -1), // Down-left
-            new Vector2(-1, 1),  // Up-left
-            new Vector2(1, -1),  // Down-right
-            new Vector2(1, 1)   // Up-right
-        };
-    }
+	public List<Vector2> CalculateMoveOffsets () {
+		return new List<Vector2> {
+			new Vector2 (-1, -1), // Down-left
+			new Vector2 (-1, 1), // Up-left
+			new Vector2 (1, -1), // Down-right
+			new Vector2 (1, 1) // Up-right
+		};
+	}
 }

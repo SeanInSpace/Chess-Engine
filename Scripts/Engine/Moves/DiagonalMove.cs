@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Godot;
 
 public class DiagonalMove : IMove {
-  private readonly int distance;
+  public readonly int distance;
 
   public DiagonalMove (int distance) {
     this.distance = distance;
@@ -32,16 +32,16 @@ public class DiagonalMove : IMove {
 
   private static bool IsPieceBlockingPath (int currentX, int newX, int currentY, int newY, Bitboard bitboard) // Modified to use Bitboard
   {
-   int xDirection = newX > currentX ? 1 : -1;
+    int xDirection = newX > currentX ? 1 : -1;
     int yDirection = newY > currentY ? 1 : -1;
 
     int x = currentX + xDirection;
     int y = currentY + yDirection;
 
     while (x != newX && y != newY) {
-     if (bitboard.HasAnyPiece (x, y, PlayerColor.White) || bitboard.HasAnyPiece (x, y, PlayerColor.Black)) return true; // Modified to use Bitboard
-     x += xDirection;
-     y += yDirection;
+      if (bitboard.HasAnyPiece (x, y, PlayerColor.White) || bitboard.HasAnyPiece (x, y, PlayerColor.Black)) return true; // Modified to use Bitboard
+      x += xDirection;
+      y += yDirection;
     }
 
     return false;
@@ -53,14 +53,12 @@ public class DiagonalMove : IMove {
     return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
   }
 
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        return new List<Vector2>
-        {
-            new Vector2(-1, -1), // Down-left
-            new Vector2(-1, 1),  // Up-left
-            new Vector2(1, -1),  // Down-right
-            new Vector2(1, 1)   // Up-right
-        };
-    }
+  public List<Vector2> CalculateMoveOffsets () {
+    return new List<Vector2> {
+      new Vector2 (-1, -1), // Down-left
+      new Vector2 (-1, 1), // Up-left
+      new Vector2 (1, -1), // Down-right
+      new Vector2 (1, 1) // Up-right
+    };
+  }
 }

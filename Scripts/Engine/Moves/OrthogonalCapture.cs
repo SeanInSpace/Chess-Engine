@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using Godot;
 
 public class OrthogonalCapture : IMove {
-    private readonly int distance;
+    public readonly int distance;
 
     public OrthogonalCapture (int distance) {
         this.distance = distance;
@@ -20,7 +20,7 @@ public class OrthogonalCapture : IMove {
         //ChessPiece currentPiece = engine.GetPiece (currentX, currentY); // No longer needed
         //if (currentPiece == null) return false; // No piece to move // No longer needed
 
-        PlayerColor pieceColor = piece.GetColor(); // Use piece.GetColor()
+        PlayerColor pieceColor = piece.GetColor (); // Use piece.GetColor()
 
         return IsMovingOrthogonally (currentX, newX, currentY, newY) &&
             IsMovingWithinDistance (currentX, newX, currentY, newY) &&
@@ -65,18 +65,16 @@ public class OrthogonalCapture : IMove {
     private bool IsValidTarget (int newX, int newY, Bitboard bitboard, PlayerColor pieceColor) // Modified for Bitboard
     {
         // Modified for Bitboard target validation
-        PlayerColor targetPieceColor = bitboard.GetPieceColor(newX, newY);
+        PlayerColor targetPieceColor = bitboard.GetPieceColor (newX, newY);
         return targetPieceColor != pieceColor;
     }
 
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        return new List<Vector2>
-        {
-            new Vector2(0, -1), // Down
-            new Vector2(0, 1),  // Up
-            new Vector2(-1, 0), // Left
-            new Vector2(1, 0)   // Right
+    public List<Vector2> CalculateMoveOffsets () {
+        return new List<Vector2> {
+            new Vector2 (0, -1), // Down
+            new Vector2 (0, 1), // Up
+            new Vector2 (-1, 0), // Left
+            new Vector2 (1, 0) // Right
         };
     }
 }

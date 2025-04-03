@@ -3,7 +3,7 @@ using System.Collections.Generic; // Added using directive
 using Godot;
 
 public class OrthogonalMove : IMove {
-  private readonly int distance;
+  public readonly int distance;
 
   public OrthogonalMove (int distance) {
     this.distance = distance;
@@ -57,20 +57,18 @@ public class OrthogonalMove : IMove {
     return false;
   }
 
-   private static bool IsValidTarget (int newX, int newY, Bitboard bitboard) // Modified for Bitboard
-   {
-     // Modified for Bitboard target validation
-     return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
-   }
+  private static bool IsValidTarget (int newX, int newY, Bitboard bitboard) // Modified for Bitboard
+  {
+    // Modified for Bitboard target validation
+    return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
+  }
 
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        return new List<Vector2>
-        {
-            new Vector2(0, -1), // Down
-            new Vector2(0, 1),  // Up
-            new Vector2(-1, 0), // Left
-            new Vector2(1, 0)   // Right
-        };
-    }
+  public List<Vector2> CalculateMoveOffsets () {
+    return new List<Vector2> {
+      new Vector2 (0, -1), // Down
+      new Vector2 (0, 1), // Up
+      new Vector2 (-1, 0), // Left
+      new Vector2 (1, 0) // Right
+    };
+  }
 }
