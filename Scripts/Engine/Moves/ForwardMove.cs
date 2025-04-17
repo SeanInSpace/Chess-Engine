@@ -9,7 +9,7 @@ public class ForwardMove : IMove {
 		this.distance = distance;
 	}
 
-	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
 		if (currentPosition == newPosition) return false; // The positions are the same
 		int currentX = (int) currentPosition.X;
 		int currentY = (int) currentPosition.Y;

@@ -9,7 +9,7 @@ public class ForwardDiagonalCapture : IMove {
         this.distance = distance;
     }
 
-    public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+    public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
         if (currentPosition == newPosition) return false; // The positions are the same
 
         int currentX = (int) currentPosition.X;
@@ -17,7 +17,7 @@ public class ForwardDiagonalCapture : IMove {
         int newX = (int) newPosition.X;
         int newY = (int) newPosition.Y;
 
-        PlayerColor pieceColor = piece.GetColor(); // Use piece.GetColor()
+        PlayerColor pieceColor = piece.GetColor (); // Use piece.GetColor()
 
         return currentPosition != newPosition &&
             IsMovingDiagonally (currentX, newX, currentY, newY) &&
@@ -66,12 +66,11 @@ public class ForwardDiagonalCapture : IMove {
         return bitboard.HasAnyPiece (newX, newY, pieceColor == PlayerColor.White ? PlayerColor.Black : PlayerColor.White);
     }
 
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        List<Vector2> moveOffsets = new List<Vector2>();
+    public List<Vector2> CalculateMoveOffsets () {
+        List<Vector2> moveOffsets = new List<Vector2> ();
         int direction = (distance > 0) ? -1 : 1; // Adjust direction based on distance, -1 for white, 1 for black
-        moveOffsets.Add(new Vector2(1, direction * Math.Abs(distance))); // Diagonal capture right
-        moveOffsets.Add(new Vector2(-1, direction * Math.Abs(distance))); // Diagonal capture left
+        moveOffsets.Add (new Vector2 (1, direction * Math.Abs (distance))); // Diagonal capture right
+        moveOffsets.Add (new Vector2 (-1, direction * Math.Abs (distance))); // Diagonal capture left
         return moveOffsets;
     }
 }

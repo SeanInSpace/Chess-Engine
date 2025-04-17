@@ -9,7 +9,7 @@ public class DiagonalMove : IMove {
     this.distance = distance;
   }
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
     int currentX = (int) currentPosition.X;
     int currentY = (int) currentPosition.Y;
     int newX = (int) newPosition.X;

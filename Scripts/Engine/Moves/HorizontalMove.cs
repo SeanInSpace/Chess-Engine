@@ -8,7 +8,7 @@ public class HorizontalMove : IMove {
         this.distance = distance;
     }
 
-    public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+    public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
         if (currentPosition == newPosition) return false; // The positions are the same
 
         int currentX = (int) currentPosition.X;
@@ -37,12 +37,10 @@ public class HorizontalMove : IMove {
         return false;
     }
 
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        return new List<Vector2>
-        {
-            new Vector2(-1, 0), // Left
-            new Vector2(1, 0)   // Right
+    public List<Vector2> CalculateMoveOffsets () {
+        return new List<Vector2> {
+            new Vector2 (-1, 0), // Left
+            new Vector2 (1, 0) // Right
         };
     }
 }

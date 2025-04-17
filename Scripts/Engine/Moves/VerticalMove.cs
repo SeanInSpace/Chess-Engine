@@ -5,7 +5,7 @@ using Godot;
 public class VerticalMove : IMove {
   public VerticalMove () { }
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
     if (currentPosition == newPosition) return false; // The positions are the same
 
     int currentX = (int) currentPosition.X;
@@ -35,12 +35,10 @@ public class VerticalMove : IMove {
     return false;
   }
 
-    public List<Vector2> CalculateMoveOffsets()
-    {
-        return new List<Vector2>
-        {
-            new Vector2(0, -1), // Down
-            new Vector2(0, 1)  // Up
-        };
-    }
+  public List<Vector2> CalculateMoveOffsets () {
+    return new List<Vector2> {
+      new Vector2 (0, -1), // Down
+      new Vector2 (0, 1) // Up
+    };
+  }
 }

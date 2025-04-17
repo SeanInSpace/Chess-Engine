@@ -44,7 +44,7 @@ public abstract partial class ChessPiece : Sprite2D {
 
 	public virtual bool CanMoveTo (Vector2 newPosition) {
 		Bitboard bitboard = engine.GetBitboard (); // Assuming ChessEngine has a GetBitboard method
-		if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, bitboard, this))) {
+		if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, bitboard, this, engine))) {
 			return true;
 		}
 		return false;

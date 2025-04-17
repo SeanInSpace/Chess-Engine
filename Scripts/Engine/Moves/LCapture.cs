@@ -10,7 +10,7 @@ public class LCapture : IMove {
     this.sideways = sideways;
   }
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
+  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
     int currentX = (int) currentPosition.X;
     int currentY = (int) currentPosition.Y;
     int newX = (int) newPosition.X;
@@ -19,7 +19,7 @@ public class LCapture : IMove {
     //ChessPiece targetPiece = engine.GetPiece (newX, newY); // No longer needed
 
     return currentPosition != newPosition &&
-      IsMovingInLShape (currentX, newX, currentY, newY) && IsValidTarget (newX, newY, bitboard, piece.GetColor());
+      IsMovingInLShape (currentX, newX, currentY, newY) && IsValidTarget (newX, newY, bitboard, piece.GetColor ());
   }
 
   private bool IsMovingInLShape (int currentX, int newX, int currentY, int newY) {
@@ -28,21 +28,20 @@ public class LCapture : IMove {
   }
 
   private bool IsValidTarget (int newX, int newY, Bitboard bitboard, PlayerColor pieceColor) {
-  PlayerColor targetPieceColor = bitboard.GetPieceColor(newX, newY);
-  return targetPieceColor != pieceColor;
- }
+    PlayerColor targetPieceColor = bitboard.GetPieceColor (newX, newY);
+    return targetPieceColor != pieceColor;
+  }
 
-  public List<Vector2> CalculateMoveOffsets()
-    {
-        List<Vector2> moveOffsets = new List<Vector2>();
-        moveOffsets.Add(new Vector2(1, 2));
-        moveOffsets.Add(new Vector2(1, -2));
-        moveOffsets.Add(new Vector2(-1, 2));
-        moveOffsets.Add(new Vector2(-1, -2));
-        moveOffsets.Add(new Vector2(2, 1));
-        moveOffsets.Add(new Vector2(2, -1));
-        moveOffsets.Add(new Vector2(-2, 1));
-        moveOffsets.Add(new Vector2(-2, -1));
-        return moveOffsets;
-    }
+  public List<Vector2> CalculateMoveOffsets () {
+    List<Vector2> moveOffsets = new List<Vector2> ();
+    moveOffsets.Add (new Vector2 (1, 2));
+    moveOffsets.Add (new Vector2 (1, -2));
+    moveOffsets.Add (new Vector2 (-1, 2));
+    moveOffsets.Add (new Vector2 (-1, -2));
+    moveOffsets.Add (new Vector2 (2, 1));
+    moveOffsets.Add (new Vector2 (2, -1));
+    moveOffsets.Add (new Vector2 (-2, 1));
+    moveOffsets.Add (new Vector2 (-2, -1));
+    return moveOffsets;
+  }
 }

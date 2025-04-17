@@ -1,67 +1,76 @@
-using System;
-using System.Collections.Generic; // Added using directive
-using Godot;
+    using System.Collections.Generic;
+    using System;
+    using Godot;
 
-public class InitialForwardVerticalMove : IMove {
-	private int distance;
+    public class InitialForwardVerticalMove : IMove {
+    	private readonly int distance; // Should be 2 for standard chess
 
-	public InitialForwardVerticalMove (int distance) {
-		this.distance = distance;
-	}
+    	public InitialForwardVerticalMove (int distance) {
+    		this.distance = distance; // Store the specific distance (e.g., 2)
+    	}
 
-	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece) {
-		int currentX = (int) currentPosition.X;
-		int currentY = (int) currentPosition.Y;
-		int newX = (int) newPosition.X;
-		int newY = (int) newPosition.Y;
-		//ChessPiece currentPiece = engine.GetPiece (currentX, currentY); // No longer needed
-		PlayerColor pieceColor = piece.GetColor();
+    	// Updated signature to include engine
+    	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
+    		int currentX = (int) currentPosition.X;
+    		int currentY = (int) currentPosition.Y;
+    		int newX = (int) newPosition.X;
+    		int newY = (int) newPosition.Y;
+    		PlayerColor pieceColor = piece.GetColor ();
 
-		return currentPosition != newPosition &&
-			IsFirstMove (piece) && // Pass ChessPiece instance
-			IsMovingInCorrectDirection (newY, currentY, pieceColor) &&
-			IsMovingWithinDistance (newY, currentY) &&
-			!IsPieceBlockingPath (currentX, currentY, newY, bitboard) && // Modified for Bitboard
-			IsValidTarget (newX, newY, bitboard); // Modified for Bitboard
+    		// Debugging specific issue for Black Pawns
+    		// if (pieceColor == PlayerColor.Black && piece.GetBoardPositionI() == new Vector2I(currentX, 1)) { // Assuming black starts at row 1
+    		//     GD.Print($"Checking Initial Move for Black Pawn at ({currentX},{currentY}) to ({newX},{newY}):");
+    		//     GD.Print($"  IsFirstMove: {IsFirstMove(piece)} (MoveCount: {piece.GetMoveCount()})");
+    		//     GD.Print($"  IsMovingInCorrectDirection: {IsMovingInCorrectDirection(newY, currentY, pieceColor)}");
+    		//     GD.Print($"  IsMovingCorrectDistance: {IsMovingCorrectDistance(newY, currentY)}"); // Added specific distance check
+    		//     GD.Print($"  IsPieceBlockingPath: {IsPieceBlockingPath(currentX, currentY, newY, bitboard)}");
+    		//     GD.Print($"  IsValidTarget: {IsValidTarget(newX, newY, bitboard)}");
+    		// }
 
-	}
-	private static bool IsFirstMove (ChessPiece piece) { // Receive ChessPiece parameter
-		return piece.GetMoveCount () == 0; // Check move count using piece parameter
-		//return true; // Placeholder: always true for now
-	}
+    		return currentPosition != newPosition &&
+    			currentX == newX && // Must be vertical
+    			IsFirstMove (piece) &&
+    			IsMovingInCorrectDirection (newY, currentY, pieceColor) &&
+    			IsMovingCorrectDistance (newY, currentY) && // Check if it moved exactly 'distance' squares
+    			!IsPieceBlockingPath (currentX, currentY, newY, bitboard) &&
+    			IsValidTarget (newX, newY, bitboard); // Target must be empty
 
-	private bool IsMovingInCorrectDirection (int newY, int currentY, PlayerColor pieceColor) {
-		int expectedYChange = pieceColor == PlayerColor.White ? -distance : distance;
-		return (pieceColor == PlayerColor.White && (newY - currentY) == expectedYChange) || (pieceColor == PlayerColor.Black && (newY - currentY) == expectedYChange);
-	}
-	private bool IsMovingWithinDistance (int newY, int currentY) {
-		return Math.Abs (newY - currentY) <= distance;
-	}
-	private static bool IsPieceBlockingPath (int currentX, int currentY, int newY, Bitboard bitboard) // Modified for Bitboard
-	{
-		int yDirection = newY > currentY ? 1 : -1;
+    	}
+    	private static bool IsFirstMove (ChessPiece piece) {
+    		return piece.GetMoveCount () == 0;
+    	}
 
-		int y = currentY + yDirection;
+    	private bool IsMovingInCorrectDirection (int newY, int currentY, PlayerColor pieceColor) {
+    		// White moves negative Y, Black moves positive Y in typical Godot coords
+    		int direction = pieceColor == PlayerColor.White ? -1 : 1;
+    		return (newY - currentY) * direction > 0; // Check if moving in the correct general direction
+    	}
 
-		while (y != newY) {
-			if (bitboard.HasAnyPiece (currentX, y, PlayerColor.White) || bitboard.HasAnyPiece (currentX, y, PlayerColor.Black)) return true; // Modified for Bitboard
-			y += yDirection;
-		}
+    	// Added check for exact distance
+    	private bool IsMovingCorrectDistance (int newY, int currentY) {
+    		return Math.Abs (newY - currentY) == distance;
+    	}
 
-		return false;
-	}
-		private static bool IsValidTarget (int newX, int newY, Bitboard bitboard) // Modified for Bitboard
-		{
-			// Modified for Bitboard target validation
-			return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
-		}
+    	private static bool IsPieceBlockingPath (int currentX, int currentY, int newY, Bitboard bitboard) {
+    		int yDirection = newY > currentY ? 1 : -1;
+    		// Check the square(s) *between* current and new
+    		for (int y = currentY + yDirection; y != newY; y += yDirection) {
+    			if (bitboard.HasAnyPiece (currentX, y, PlayerColor.White) || bitboard.HasAnyPiece (currentX, y, PlayerColor.Black)) return true;
+    		}
+    		return false;
+    	}
+    	private static bool IsValidTarget (int newX, int newY, Bitboard bitboard) {
+    		// Target square must be empty for this move
+    		return !(bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black));
+    	}
 
-   public List<Vector2> CalculateMoveOffsets()
-    {
-        List<Vector2> moveOffsets = new List<Vector2>();
-        int direction = (distance > 0) ? -1 : 1; // Adjust direction based on distance, -1 for white, 1 for black
-        moveOffsets.Add(new Vector2(0, direction * Math.Abs(distance))); // Forward move
-        moveOffsets.Add(new Vector2(0, direction * Math.Abs(distance) * 2)); // Initial double move
-        return moveOffsets;
+    	public List<Vector2> CalculateMoveOffsets () {
+    		// This move *only* represents the initial two-step option.
+    		// Return offsets for moving 'distance' squares in both Y directions.
+    		// IsValidMove will filter based on color, first move status, path blocking, etc.
+    		return new List<Vector2> {
+    			new Vector2 (0, distance), // e.g., (0, 2) for Black
+    			new Vector2 (0, -distance) // e.g., (0, -2) for White
+    		};
+    	}
     }
-}
