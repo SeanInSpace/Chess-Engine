@@ -31,6 +31,8 @@ public partial class ChessEngine : Node2D {
     private ChessAI blackAI;
     private bool isAIThinking = false;
     private bool aiMovedThisTurn = false;
+    // FIX: Added a stack to track moves made during AI simulation.
+    private Stack<Move> simulationMoveStack = new Stack<Move> ();
 
     public override void _Process (double delta) {
         if (chessBoard == null || isAIThinking) return;
@@ -87,6 +89,9 @@ public partial class ChessEngine : Node2D {
             return;
         }
 
+        // FIX: Push the simulated move to its own stack so it can be undone correctly.
+        simulationMoveStack.Push (move);
+
         // Update Bitboard
         bitboard.ClearPosition (fromX, fromY, movingPiece.GetColor ());
         if (capturedPiece != null) bitboard.ClearPosition (toX, toY, capturedPiece.GetColor ());
@@ -98,27 +103,37 @@ public partial class ChessEngine : Node2D {
 
         // Update Piece Internal State (Logical Position Only)
         movingPiece.UpdatePosition (new Vector2I (toX, toY));
+        movingPiece.IncrementMoveCount (); // Increment move count for simulation as well
     }
 
-    // Updated UndoMove with simplified bitboard restoration
+    // FIX: Rewritten UndoMove to handle both simulation and real game undos.
     public void UndoMove () {
-        if (moveHistory.Count == 0) return;
+        Move lastMove = null;
 
-        Move lastMove = moveHistory.Pop ();
+        // Prioritize undoing a simulation move if one exists on the simulation stack.
+        if (simulationMoveStack.Count > 0) {
+            lastMove = simulationMoveStack.Pop ();
+        }
+        // Otherwise, undo a real move from the game's history.
+        else if (moveHistory.Count > 0) {
+            lastMove = moveHistory.Pop ();
+        } else {
+            // Nothing to undo.
+            return;
+        }
+
+        // --- Unified Undo Logic ---
         int fromX = (int) lastMove.From.X;
         int fromY = (int) lastMove.From.Y;
         int toX = (int) lastMove.To.X;
         int toY = (int) lastMove.To.Y;
 
+        // The piece to move back is currently at the 'to' position.
         ChessPiece movingPiece = GetPiece (toX, toY);
         ChessPiece capturedPiece = lastMove.CapturedPiece;
 
-        string capturedStr = capturedPiece == null ? "null" : capturedPiece.GetPieceType ().ToString ();
-        GD.Print ($"UndoMove: Restoring {movingPiece?.GetPieceType()} to {fromX},{fromY}. Restoring {capturedStr} to {toX},{toY}");
-
         if (movingPiece == null) {
             GD.PrintErr ($"UndoMove CRITICAL ERROR: State inconsistency. No piece found at destination {toX},{toY} to undo. Move was {fromX},{fromY} -> {toX},{toY}");
-            //GD.Print (VisualizeBitboard (bitboard));
             return;
         }
 
@@ -283,6 +298,8 @@ public partial class ChessEngine : Node2D {
             capturedPiece.QueueFree ();
         }
 
+        bitboard.SetPiece (toX, toY, pieceToMove.GetPieceType (), pieceToMove.GetColor ());
+
         board[toY][toX] = pieceToMove;
         board[fromY][fromX] = null;
 
@@ -323,7 +340,6 @@ public partial class ChessEngine : Node2D {
         Vector2I kingPos = FindKing (player);
         if (kingPos == new Vector2I (-1, -1)) {
             GD.PrintErr ($"IsInCheck CRITICAL ERROR: King not found for player {player}! Check simulation/restoration logic.");
-            //GD.Print (VisualizeBitboard (bitboard));
             return false;
         }
 
@@ -342,30 +358,16 @@ public partial class ChessEngine : Node2D {
         ChessPiece capturedPiece = GetPiece (targetPos.X, targetPos.Y);
         PlayerColor movingPlayer = piece.GetColor ();
 
-        bool wasTargetOccupied = capturedPiece != null;
-        PieceType capturedPieceType = capturedPiece?.GetPieceType () ?? PieceType.Pawn;
-        PlayerColor capturedPieceColor = capturedPiece?.GetColor () ?? PlayerColor.White;
+        // Create a move object for the simulation
+        Move testMove = new Move (originalPos, targetPos, capturedPiece);
 
-        // Simulate Move
-        board[targetPos.Y][targetPos.X] = piece;
-        board[originalPos.Y][originalPos.X] = null;
-        bitboard.ClearPosition (originalPos.X, originalPos.Y, movingPlayer);
-        if (capturedPiece != null) bitboard.ClearPosition (targetPos.X, targetPos.Y, capturedPiece.GetColor ());
-        bitboard.SetPiece (targetPos.X, targetPos.Y, piece.GetPieceType (), movingPlayer);
-        piece.UpdatePosition (targetPos);
+        // Simulate Move using the dedicated simulation functions
+        MakeMove (testMove);
 
         bool leavesKingInCheck = IsInCheck (movingPlayer);
 
-        // Restore State
-        piece.UpdatePosition (originalPos);
-        board[originalPos.Y][originalPos.X] = piece;
-        board[targetPos.Y][targetPos.X] = capturedPiece;
-
-        bitboard.ClearPosition (targetPos.X, targetPos.Y, movingPlayer);
-        bitboard.SetPiece (originalPos.X, originalPos.Y, piece.GetPieceType (), movingPlayer);
-        if (wasTargetOccupied) {
-            bitboard.SetPiece (targetPos.X, targetPos.Y, capturedPieceType, capturedPieceColor);
-        }
+        // Restore State by undoing the simulated move
+        UndoMove ();
 
         return !leavesKingInCheck;
     }
