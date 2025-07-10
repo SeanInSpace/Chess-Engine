@@ -67,14 +67,6 @@ public partial class SquareTile : Area2D {
   #endregion
 
   public override void _Ready () {
-    // --- Add this block for debugging ---
-    GD.Print ($"--- Children of {Name} ({this.GetType().Name}) ---");
-    foreach (Node child in GetChildren ()) {
-      GD.Print ($"- Child Name: '{child.Name}' Type: {child.GetType().Name}");
-    }
-    GD.Print ("---------------------------------------");
-    // --- End of debug block ---
-
     // --- Get Node References ---
     // Use GetNodeOrNull to avoid errors if optional nodes aren't present
     mainSprite = GetNode<Sprite2D> ("MainSprite"); // Ensure this name matches a printed child name above!

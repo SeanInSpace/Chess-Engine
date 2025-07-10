@@ -1,126 +1,145 @@
-//ChessPiece.cs
 using System;
 using System.Collections.Generic;
 using Godot;
 
 public enum PlayerColor { White, Black }
-public enum PieceType { Pawn, Rook, Knight, Bishop, Queen, King }
+public enum PieceType { Pawn, Rook, Knight, Bishop, Queen, King, Princess }
+
+//================================================================================
+// REFACTORED CHESSPIECE ABSTRACT CLASS
+//================================================================================
 
 public abstract partial class ChessPiece : Sprite2D {
-	// Member Variables
 	protected PieceType type;
 	protected PlayerColor color;
-	protected Vector2 position;
+	protected Vector2I position; // Changed to Vector2I for consistency with move logic
 	protected ChessEngine engine;
-	private bool isFlipped;
 	protected List<IMove> allowedMoves;
 	protected int moveCount;
 
-	public ChessPiece (PieceType type, PlayerColor color, Vector2 position, ChessEngine engine) {
+	public ChessPiece (PieceType type, PlayerColor color, Vector2I position, ChessEngine engine) {
 		this.type = type;
 		this.color = color;
 		this.position = position;
 		this.engine = engine;
-		allowedMoves = new List<IMove> ();
+		this.allowedMoves = new List<IMove> ();
+
+		// Load textures and set initial visual properties
 		Texture = ResourceLoader.Load<Texture2D> ($"res://Main/Pieces/ChessPieces/{color}{type}.png");
-		Scale = new Vector2 (0.11f, 0.11f); // Reduce size by a factor of 50
+		Scale = new Vector2 (0.11f, 0.11f);
 	}
 
-	public PieceType GetPieceType () {
-		return type;
-	}
+	// --- Core Getters ---
+	public PieceType GetPieceType () => type;
+	public PlayerColor GetColor () => color;
+	public Vector2I GetBoardPositionI () => position;
+	public int GetMoveCount () => moveCount;
 
-	public PlayerColor GetColor () {
-		return color;
-	}
-
-	public Vector2 GetBoardPosition () {
-		return position;
-	}
-
-	public void UpdatePosition (Vector2 newPosition) {
-		this.position = newPosition;
-	}
-
-	public virtual bool CanMoveTo (Vector2 newPosition) {
-		Bitboard bitboard = engine.GetBitboard (); // Assuming ChessEngine has a GetBitboard method
-		if (allowedMoves.Exists (move => move.IsValidMove (this.position, newPosition, bitboard, this, engine))) {
-			return true;
-		}
-		return false;
-	}
-
-	public void AddMove (IMove move) {
-		allowedMoves.Add (move);
-	}
-
-	public void RemoveMove (Type moveType) {
-		allowedMoves.RemoveAll (move => move.GetType () == moveType);
-	}
-
-	public void ClearAllMoves () {
-		allowedMoves.Clear ();
-	}
-
-	public void Flip () {
-		isFlipped = !isFlipped;
-		FlipV = isFlipped;
-	}
-
-	// Static Methods
-	public static ChessPiece FromFENChar (char c, Vector2 position, ChessEngine engine) {
-		PlayerColor color = char.IsUpper (c) ? PlayerColor.White : PlayerColor.Black;
-		c = char.ToLower (c);
-
-		switch (c) {
-			case 'p':
-				return new Pawn (color, position, engine);
-			case 'k':
-				return new King (color, position, engine);
-			case 'q':
-				return new Queen (color, position, engine);
-			case 'b':
-				return new Bishop (color, position, engine);
-			case 'n':
-				return new Knight (color, position, engine);
-			case 'r':
-				return new Rook (color, position, engine);
-			default:
-				return null;
-		}
-	}
-	public List<IMove> GetAllowedMoves () // Add this getter
-	{
-		return allowedMoves;
-	}
-
-	public void DecrementMoveCount () // Add this method for UndoMove
-	{
+	// --- Core Setters & Updaters ---
+	public void UpdatePosition (Vector2I newPosition) => this.position = newPosition;
+	public void IncrementMoveCount () => moveCount++;
+	public void DecrementMoveCount () {
 		if (moveCount > 0) {
 			moveCount--;
 		}
 	}
-	public int GetMoveCount () {
-		return moveCount;
-	}
-	public void IncrementMoveCount () {
-		moveCount++;
+
+	// --- Move Management ---
+
+	/// <summary>
+	/// Adds a move strategy to the piece's repertoire. Used in constructors of simple pieces.
+	/// </summary>
+	protected void AddMove (IMove move) {
+		allowedMoves.Add (move);
 	}
 
-	public virtual List<IMove> GetPossibleMoves (ChessEngine engine, Vector2 currentPosition) {
-		return new List<IMove> (); // Default implementation: no moves
+	/// <summary>
+	/// Gets the list of move strategies currently available to this piece.
+	/// This is virtual so pieces with conditional moves (like Pawns or Kings for castling)
+	/// can override it to provide moves based on their current state.
+	/// </summary>
+	public virtual List<IMove> GetAllowedMoves () {
+		return allowedMoves;
 	}
 
-	// In ChessPiece.cs
-	public Vector2I GetBoardPositionI () {
-		// Assuming 'position' is currently Vector2 storing grid coords
-		return new Vector2I ((int) position.X, (int) position.Y);
+	/// <summary>
+	/// Gets the X-FEN symbol for this piece. It is virtual to allow overrides
+	/// for custom pieces like the Princess.
+	/// </summary>
+	/// <returns>A string representing the piece in FEN notation.</returns>
+	public virtual string GetFENSymbol () {
+		char symbol;
+		switch (type) {
+			case PieceType.Pawn:
+				symbol = 'p';
+				break;
+			case PieceType.Rook:
+				symbol = 'r';
+				break;
+			case PieceType.Knight:
+				symbol = 'n';
+				break;
+			case PieceType.Bishop:
+				symbol = 'b';
+				break;
+			case PieceType.Queen:
+				symbol = 'q';
+				break;
+			case PieceType.King:
+				symbol = 'k';
+				break;
+				// Note: Princess is handled by its own override.
+			default:
+				symbol = '?';
+				break;
+		}
+
+		// Return uppercase for White, lowercase for Black.
+		return (color == PlayerColor.White) ? char.ToUpper (symbol).ToString () : symbol.ToString ();
 	}
 
-	// Ensure UpdatePosition can take Vector2I or handle conversion
-	public void UpdatePosition (Vector2I newPosition) // Add this overload or modify existing
-	{
-		this.position = new Vector2 (newPosition.X, newPosition.Y); // Store as Vector2 if needed internally
-		// Or change internal 'position' to be Vector2I
+	/// <summary>
+	/// A static factory method to create a ChessPiece instance from an X-FEN token.
+	/// This is the counterpart to GetFENSymbol.
+	/// </summary>
+	/// <param name="token">The token from the FEN string (e.g., "p", "R", "[S]").</param>
+	public static ChessPiece FromFENToken (string token, Vector2I pos, ChessEngine eng) {
+		if (string.IsNullOrEmpty (token)) return null;
+
+		// Determine color from casing of the first letter.
+		PlayerColor pieceColor = char.IsUpper (token[0]) ? PlayerColor.White : PlayerColor.Black;
+		string lowerToken = token.ToLower ();
+
+		// Handle bracketed custom pieces
+		if (lowerToken.StartsWith ("[")) {
+			switch (lowerToken) {
+				case "[s]":
+					return new Princess (pieceColor, pos, eng);
+					// Add other custom pieces here, e.g., case "[e]": return new Empress(...)
+				default:
+					GD.PrintErr ($"Invalid FEN token: {token}");
+					return null;
+			}
+		}
+
+		// Handle standard pieces
+		switch (lowerToken) {
+			case "p":
+				return new Pawn (pieceColor, pos, eng);
+			case "r":
+				return new Rook (pieceColor, pos, eng);
+			case "n":
+				return new Knight (pieceColor, pos, eng);
+			case "b":
+				return new Bishop (pieceColor, pos, eng);
+			case "q":
+				return new Queen (pieceColor, pos, eng);
+			case "k":
+				return new King (pieceColor, pos, eng);
+			default:
+				GD.PrintErr ($"Invalid FEN token: {token}");
+				return null;
+		}
 	}
+
 }

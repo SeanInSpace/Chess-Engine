@@ -93,7 +93,6 @@ public partial class ChessBoard : Node2D {
   private void OnTileClicked (Vector2I gridPosition) {
     int clickedX = gridPosition.X;
     int clickedY = gridPosition.Y;
-    GD.Print ($"Tile clicked at grid ({clickedX}, {clickedY})");
 
     if (chessEngine == null) {
       GD.PrintErr ("ChessEngine is not set in ChessBoard");
@@ -115,10 +114,7 @@ public partial class ChessBoard : Node2D {
         ResetAllTileHighlights (); // Clear previous highlights
         squareTiles[clickedX, clickedY].Select (); // Visually select the tile
         HighlightPossibleMoves (selectedPiece);
-        GD.Print ($"Selected piece {selectedPiece.GetPieceType()} at ({clickedX}, {clickedY})");
-      } else {
-        GD.Print ($"No selectable piece for {chessEngine.GetCurrentPlayer()} at ({clickedX}, {clickedY})");
-      }
+      } else { }
     } else {
       // --- Second Click: Attempt Move or Deselect ---
       Vector2I fromPos = selectedPiece.GetBoardPositionI ();
@@ -129,30 +125,23 @@ public partial class ChessBoard : Node2D {
         squareTiles[fromPos.X, fromPos.Y].Deselect ();
         ResetAllTileHighlights (); // Clear possible move highlights too
         selectedPiece = null;
-        GD.Print ("Deselected piece.");
       } else {
         // Clicked a different square: Attempt move
         List<Vector2I> possibleMoves = chessEngine.GetPossiblePieceMovesI (selectedPiece);
 
         if (possibleMoves.Contains (toPos)) {
-          // --- Valid Move ---
-          GD.Print ($"Attempting move from {fromPos} to {toPos}");
           bool moveSuccessful = chessEngine.RequestMove (fromPos.X, fromPos.Y, toPos.X, toPos.Y);
 
           if (moveSuccessful) {
             squareTiles[fromPos.X, fromPos.Y].Deselect ();
             ResetAllTileHighlights ();
             selectedPiece = null;
-            GD.Print ($"Move successful.");
           } else {
-            GD.Print ($"Move from {fromPos} to {toPos} rejected by engine.");
             squareTiles[fromPos.X, fromPos.Y].Deselect ();
             ResetAllTileHighlights ();
             selectedPiece = null;
           }
         } else {
-          // --- Invalid Move Clicked ---
-          GD.Print ($"Invalid move target ({toPos.X}, {toPos.Y}) for selected piece at {fromPos}");
           squareTiles[fromPos.X, fromPos.Y].Deselect ();
           ResetAllTileHighlights ();
           selectedPiece = null;
@@ -170,13 +159,11 @@ public partial class ChessBoard : Node2D {
   }
 
   private void OnTileRightClicked (Vector2I gridPosition) {
-    GD.Print ($"Right-clicked tile ({gridPosition.X}, {gridPosition.Y})");
     if (selectedPiece != null) {
       Vector2I selectedPos = selectedPiece.GetBoardPositionI ();
       squareTiles[selectedPos.X, selectedPos.Y].Deselect ();
       ResetAllTileHighlights ();
       selectedPiece = null;
-      GD.Print ("Deselected piece via right-click.");
     }
   }
 
@@ -184,7 +171,6 @@ public partial class ChessBoard : Node2D {
   private void HighlightPossibleMoves (ChessPiece piece) {
     if (piece == null || squareTiles == null) return;
     List<Vector2I> moves = chessEngine.GetPossiblePieceMovesI (piece);
-    GD.Print ($"Highlighting {moves.Count} possible moves for piece at {piece.GetBoardPositionI()}");
     foreach (Vector2I move in moves) {
       if (IsValidBoardPosition (move)) {
         squareTiles[move.X, move.Y].SetPossibleMoveTarget (true);

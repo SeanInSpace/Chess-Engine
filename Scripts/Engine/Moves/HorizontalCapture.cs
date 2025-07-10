@@ -1,35 +1,21 @@
 using System.Collections.Generic; // Added using directive
 using Godot;
 
-public class HorizontalCapture : IMove {
-	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
-		int currentX = (int) currentPosition.X;
-		int currentY = (int) currentPosition.Y;
-		int newX = (int) newPosition.X;
-		int newY = (int) newPosition.Y;
-		PlayerColor pieceColor = piece.GetColor ();
+public class HorizontalCapture : BaseSlidingMove, IMove {
+	public HorizontalCapture (int distance) : base (distance) { }
 
-		if (currentY != newY) return false; // Must be horizontal move
-
-		// Check for path obstruction and capture logic
-		int stepX = newX > currentX ? 1 : -1;
-		for (int x = currentX + stepX; x != newX; x += stepX) {
-			if (bitboard.HasAnyPiece (x, currentY, PlayerColor.White) || bitboard.HasAnyPiece (x, currentY, PlayerColor.Black)) {
-				return false; // Path is obstructed
+	public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
+		var directions = new Vector2I[] { new Vector2I (1, 0), new Vector2I (-1, 0) };
+		foreach (var direction in directions) {
+			for (int i = 1; i <= _maxDistance; i++) {
+				var targetPos = startPos + direction * i;
+				if (!engine.IsValidBoardPosition (targetPos.X, targetPos.Y)) break;
+				var targetPiece = engine.GetPiece (targetPos.X, targetPos.Y);
+				if (targetPiece != null) {
+					if (targetPiece.GetColor () != piece.GetColor ()) yield return targetPos;
+					break;
+				}
 			}
 		}
-
-		// Check if the target square has an opponent's piece for capture
-		if (bitboard.HasAnyPiece (newX, newY, pieceColor == PlayerColor.White ? PlayerColor.Black : PlayerColor.White)) {
-			return true; // Valid capture
-		}
-
-		return false; // Not a valid horizontal capture
-	}
-	public List<Vector2> CalculateMoveOffsets () {
-		List<Vector2> moveOffsets = new List<Vector2> ();
-		moveOffsets.Add (new Vector2 (1, 0)); // Right capture
-		moveOffsets.Add (new Vector2 (-1, 0)); // Left capture
-		return moveOffsets;
 	}
 }

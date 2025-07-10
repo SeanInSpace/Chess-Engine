@@ -2,43 +2,18 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-public class VerticalMove : IMove {
-  public VerticalMove () { }
+public class VerticalMove : BaseSlidingMove, IMove {
+  public VerticalMove (int distance) : base (distance) { }
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
-    if (currentPosition == newPosition) return false; // The positions are the same
-
-    int currentX = (int) currentPosition.X;
-    int currentY = (int) currentPosition.Y;
-    int newX = (int) newPosition.X;
-    int newY = (int) newPosition.Y;
-
-    // Check if the new location has a piece, if so return false
-    //if (engine.GetPiece (newX, newY) != null) return false; // No longer needed
-    if (bitboard.HasAnyPiece (newX, newY, PlayerColor.White) || bitboard.HasAnyPiece (newX, newY, PlayerColor.Black)) return false; // Modified for Bitboard
-
-    if (currentX != newX) return false; // Not moving vertically
-    if (IsPieceBlockingPath (currentX, currentY, newY, bitboard)) return false; // There is a piece blocking the path // Modified for Bitboard
-
-    return true;
-  }
-
-  private static bool IsPieceBlockingPath (int currentX, int currentY, int newY, Bitboard bitboard) // Modified for Bitboard
-  {
-    int start = Math.Min (currentY, newY) + 1;
-    int end = Math.Max (currentY, newY);
-    //GD.Print ("start: " + start + ", end: " + end); // Debug print
-
-    for (int i = start; i < end; i++) {
-      if (bitboard.HasAnyPiece (currentX, i, PlayerColor.White) || bitboard.HasAnyPiece (currentX, i, PlayerColor.Black)) return true; // Modified for Bitboard
+  public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
+    var directions = new Vector2I[] { new Vector2I (0, 1), new Vector2I (0, -1) };
+    foreach (var direction in directions) {
+      for (int i = 1; i <= _maxDistance; i++) {
+        var targetPos = startPos + direction * i;
+        if (!engine.IsValidBoardPosition (targetPos.X, targetPos.Y)) break;
+        if (engine.GetPiece (targetPos.X, targetPos.Y) != null) break;
+        yield return targetPos;
+      }
     }
-    return false;
-  }
-
-  public List<Vector2> CalculateMoveOffsets () {
-    return new List<Vector2> {
-      new Vector2 (0, -1), // Down
-      new Vector2 (0, 1) // Up
-    };
   }
 }

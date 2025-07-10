@@ -2,46 +2,20 @@ using System;
 using System.Collections.Generic; // Added using directive
 using Godot;
 public class LCapture : IMove {
-  private int forward;
-  private int sideways;
+  public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
+    var offsets = new Vector2I[] {
+      new Vector2I (1, 2), new Vector2I (1, -2), new Vector2I (-1, 2), new Vector2I (-1, -2),
+      new Vector2I (2, 1), new Vector2I (2, -1), new Vector2I (-2, 1), new Vector2I (-2, -1)
+    };
 
-  public LCapture (int forward, int sideways) {
-    this.forward = forward;
-    this.sideways = sideways;
-  }
-
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, Bitboard bitboard, ChessPiece piece, ChessEngine engine) {
-    int currentX = (int) currentPosition.X;
-    int currentY = (int) currentPosition.Y;
-    int newX = (int) newPosition.X;
-    int newY = (int) newPosition.Y;
-    //ChessPiece currentPiece = engine.GetPiece (currentX, currentY); // No longer needed
-    //ChessPiece targetPiece = engine.GetPiece (newX, newY); // No longer needed
-
-    return currentPosition != newPosition &&
-      IsMovingInLShape (currentX, newX, currentY, newY) && IsValidTarget (newX, newY, bitboard, piece.GetColor ());
-  }
-
-  private bool IsMovingInLShape (int currentX, int newX, int currentY, int newY) {
-    return (Math.Abs (newX - currentX) == forward && Math.Abs (newY - currentY) == sideways) ||
-      (Math.Abs (newX - currentX) == sideways && Math.Abs (newY - currentY) == forward);
-  }
-
-  private bool IsValidTarget (int newX, int newY, Bitboard bitboard, PlayerColor pieceColor) {
-    PlayerColor targetPieceColor = bitboard.GetPieceColor (newX, newY);
-    return targetPieceColor != pieceColor;
-  }
-
-  public List<Vector2> CalculateMoveOffsets () {
-    List<Vector2> moveOffsets = new List<Vector2> ();
-    moveOffsets.Add (new Vector2 (1, 2));
-    moveOffsets.Add (new Vector2 (1, -2));
-    moveOffsets.Add (new Vector2 (-1, 2));
-    moveOffsets.Add (new Vector2 (-1, -2));
-    moveOffsets.Add (new Vector2 (2, 1));
-    moveOffsets.Add (new Vector2 (2, -1));
-    moveOffsets.Add (new Vector2 (-2, 1));
-    moveOffsets.Add (new Vector2 (-2, -1));
-    return moveOffsets;
+    foreach (var offset in offsets) {
+      var targetPos = startPos + offset;
+      if (engine.IsValidBoardPosition (targetPos.X, targetPos.Y)) {
+        var targetPiece = engine.GetPiece (targetPos.X, targetPos.Y);
+        if (targetPiece != null && targetPiece.GetColor () != piece.GetColor ()) {
+          yield return targetPos;
+        }
+      }
+    }
   }
 }

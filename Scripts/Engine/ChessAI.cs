@@ -135,7 +135,7 @@ public class ChessAI {
     this.killerMoves = new Move[maxDepth * 2];
   }
 
-    // In Scripts/Engine/ChessAI.cs
+  // In Scripts/Engine/ChessAI.cs
 
   // Main method to get the best move
   public Move GetBestMove () {
@@ -168,9 +168,9 @@ public class ChessAI {
       foreach (var move in orderedMoves) {
 
         // === VALIDATION BEFORE MakeMove ===
-        if (!engine.ValidateBoardState($"GetBestMove: Before MakeMove {move.From}->{move.To} (Depth {currentDepth})")) {
-             GD.PrintErr($"AI GetBestMove: Board state invalid BEFORE MakeMove. Skipping move.");
-             continue; // Skip this move if state is bad
+        if (!engine.ValidateBoardState ($"GetBestMove: Before MakeMove {move.From}->{move.To} (Depth {currentDepth})")) {
+          GD.PrintErr ($"AI GetBestMove: Board state invalid BEFORE MakeMove. Skipping move.");
+          continue; // Skip this move if state is bad
         }
         // =================================
 
@@ -194,12 +194,11 @@ public class ChessAI {
         engine.UndoMove (); // Use the main UndoMove, relies on engine's history stack
 
         // === VALIDATION AFTER UndoMove ===
-        if (!engine.ValidateBoardState($"GetBestMove: After UndoMove {move.From}->{move.To} (Depth {currentDepth})")) {
-             GD.PrintErr($"AI GetBestMove: Board state invalid AFTER UndoMove. UndoMove likely bugged.");
-             // If state is invalid here, subsequent moves in this loop might fail
+        if (!engine.ValidateBoardState ($"GetBestMove: After UndoMove {move.From}->{move.To} (Depth {currentDepth})")) {
+          GD.PrintErr ($"AI GetBestMove: Board state invalid AFTER UndoMove. UndoMove likely bugged.");
+          // If state is invalid here, subsequent moves in this loop might fail
         }
         // ===============================
-
 
         if (score > highestScore) {
           highestScore = score;
@@ -207,10 +206,10 @@ public class ChessAI {
 
           // Update history heuristic for good quiet moves
           if (move.CapturedPiece == null) {
-             // Ensure indices are within bounds
-             if (move.From.X >= 0 && move.From.X < engine.BoardWidth && move.From.Y >= 0 && move.From.Y < engine.BoardHeight) {
-                 historyHeuristic[(int) move.From.X, (int) move.From.Y] += currentDepth * currentDepth;
-             }
+            // Ensure indices are within bounds
+            if (move.From.X >= 0 && move.From.X < engine.BoardWidth && move.From.Y >= 0 && move.From.Y < engine.BoardHeight) {
+              historyHeuristic[(int) move.From.X, (int) move.From.Y] += currentDepth * currentDepth;
+            }
           }
         }
 
@@ -229,8 +228,8 @@ public class ChessAI {
         // Handle case where no move improved the score (shouldn't happen if legalMoves > 0)
         // If bestMove is still null, just pick the first legal move?
         if (bestMove == null && orderedMoves.Count > 0) {
-            bestMove = orderedMoves[0];
-            GD.Print($"Warning: No improving move found at depth {currentDepth}, using first ordered move.");
+          bestMove = orderedMoves[0];
+          GD.Print ($"Warning: No improving move found at depth {currentDepth}, using first ordered move.");
         }
       }
 
@@ -261,11 +260,10 @@ public class ChessAI {
     // --- Generate and Order Moves ---
     List<Move> legalMoves = engine.GenerateAllLegalMoves (playerColor);
     if (legalMoves.Count == 0) {
-      if (engine.IsInCheck(playerColor)) return -10000 + (maxDepth - depth); // Checkmate
+      if (engine.IsInCheck (playerColor)) return -10000 + (maxDepth - depth); // Checkmate
       else return 0; // Stalemate
     }
-    List<Move> orderedMoves = OrderMoves(legalMoves, ttMove, depth);
-
+    List<Move> orderedMoves = OrderMoves (legalMoves, ttMove, depth);
 
     // --- Search Moves ---
     int bestScore = int.MinValue; // Use lower bound for Negamax
@@ -273,46 +271,45 @@ public class ChessAI {
 
     foreach (var move in orderedMoves) {
 
-        // === VALIDATION BEFORE MakeMove ===
-        if (!engine.ValidateBoardState($"Negamax: Before MakeMove {move.From}->{move.To} (Depth {depth})")) {
-             GD.PrintErr($"AI Negamax: Board state invalid BEFORE MakeMove. Aborting branch?");
-             // continue; // Or return a score?
-        }
-        // =================================
+      // === VALIDATION BEFORE MakeMove ===
+      if (!engine.ValidateBoardState ($"Negamax: Before MakeMove {move.From}->{move.To} (Depth {depth})")) {
+        GD.PrintErr ($"AI Negamax: Board state invalid BEFORE MakeMove. Aborting branch?");
+        // continue; // Or return a score?
+      }
+      // =================================
 
-        engine.MakeMove (move); // Use main MakeMove for simulation
+      engine.MakeMove (move); // Use main MakeMove for simulation
 
-        // === VALIDATION AFTER MakeMove ===
-        // if (!engine.ValidateBoardState($"Negamax: After MakeMove {move.From}->{move.To} (Depth {depth})")) { ... }
-        // ================================
+      // === VALIDATION AFTER MakeMove ===
+      // if (!engine.ValidateBoardState($"Negamax: After MakeMove {move.From}->{move.To} (Depth {depth})")) { ... }
+      // ================================
 
-        int score = -Negamax (depth - 1, -beta, -alpha, GetOpponent (playerColor));
+      int score = -Negamax (depth - 1, -beta, -alpha, GetOpponent (playerColor));
 
-        // === VALIDATION BEFORE UndoMove ===
-        // if (!engine.ValidateBoardState($"Negamax: Before UndoMove {move.From}->{move.To} (Depth {depth})")) { ... }
-        // =================================
+      // === VALIDATION BEFORE UndoMove ===
+      // if (!engine.ValidateBoardState($"Negamax: Before UndoMove {move.From}->{move.To} (Depth {depth})")) { ... }
+      // =================================
 
-        engine.UndoMove (); // Use main UndoMove
+      engine.UndoMove (); // Use main UndoMove
 
-        // === VALIDATION AFTER UndoMove ===
-        if (!engine.ValidateBoardState($"Negamax: After UndoMove {move.From}->{move.To} (Depth {depth})")) {
-             GD.PrintErr($"AI Negamax: Board state invalid AFTER UndoMove. UndoMove likely bugged.");
-        }
-        // ===============================
+      // === VALIDATION AFTER UndoMove ===
+      if (!engine.ValidateBoardState ($"Negamax: After UndoMove {move.From}->{move.To} (Depth {depth})")) {
+        GD.PrintErr ($"AI Negamax: Board state invalid AFTER UndoMove. UndoMove likely bugged.");
+      }
+      // ===============================
 
-
-        // --- Score Update & Pruning ---
-        if (score > bestScore) {
-            bestScore = score;
-            bestMove = move; // Track best move for TT storage
-        }
-        alpha = Math.Max(alpha, score); // Update alpha (fail-soft)
-        if (alpha >= beta) {
-            // Beta cutoff (Fail-High)
-            if (move.CapturedPiece == null) AddKillerMove(move, depth); // Store killer move
-            // StoreTranspositionEntry(zobristKey, bestScore, depth, TranspositionFlag.LowerBound, bestMove); // Add TT logic
-            return beta; // Return beta on cutoff
-        }
+      // --- Score Update & Pruning ---
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = move; // Track best move for TT storage
+      }
+      alpha = Math.Max (alpha, score); // Update alpha (fail-soft)
+      if (alpha >= beta) {
+        // Beta cutoff (Fail-High)
+        if (move.CapturedPiece == null) AddKillerMove (move, depth); // Store killer move
+        // StoreTranspositionEntry(zobristKey, bestScore, depth, TranspositionFlag.LowerBound, bestMove); // Add TT logic
+        return beta; // Return beta on cutoff
+      }
     } // End foreach move
 
     // --- Store Transposition Table Entry ---
@@ -338,37 +335,36 @@ public class ChessAI {
     // --- Search Captures ---
     foreach (var move in captures) {
 
-        // === VALIDATION BEFORE MakeMove ===
-        if (!engine.ValidateBoardState($"QSearch: Before MakeMove {move.From}->{move.To}")) {
-             GD.PrintErr($"AI QSearch: Board state invalid BEFORE MakeMove.");
-             // continue;
-        }
-        // =================================
+      // === VALIDATION BEFORE MakeMove ===
+      if (!engine.ValidateBoardState ($"QSearch: Before MakeMove {move.From}->{move.To}")) {
+        GD.PrintErr ($"AI QSearch: Board state invalid BEFORE MakeMove.");
+        // continue;
+      }
+      // =================================
 
-        engine.MakeMove (move); // Use main MakeMove
+      engine.MakeMove (move); // Use main MakeMove
 
-        // === VALIDATION AFTER MakeMove ===
-        // if (!engine.ValidateBoardState($"QSearch: After MakeMove {move.From}->{move.To}")) { ... }
-        // ================================
+      // === VALIDATION AFTER MakeMove ===
+      // if (!engine.ValidateBoardState($"QSearch: After MakeMove {move.From}->{move.To}")) { ... }
+      // ================================
 
-        int score = -QuiescenceSearch (-beta, -alpha, GetOpponent (playerColor));
+      int score = -QuiescenceSearch (-beta, -alpha, GetOpponent (playerColor));
 
-        // === VALIDATION BEFORE UndoMove ===
-        // if (!engine.ValidateBoardState($"QSearch: Before UndoMove {move.From}->{move.To}")) { ... }
-        // =================================
+      // === VALIDATION BEFORE UndoMove ===
+      // if (!engine.ValidateBoardState($"QSearch: Before UndoMove {move.From}->{move.To}")) { ... }
+      // =================================
 
-        engine.UndoMove (); // Use main UndoMove
+      engine.UndoMove (); // Use main UndoMove
 
-        // === VALIDATION AFTER UndoMove ===
-        if (!engine.ValidateBoardState($"QSearch: After UndoMove {move.From}->{move.To}")) {
-             GD.PrintErr($"AI QSearch: Board state invalid AFTER UndoMove.");
-        }
-        // ===============================
+      // === VALIDATION AFTER UndoMove ===
+      if (!engine.ValidateBoardState ($"QSearch: After UndoMove {move.From}->{move.To}")) {
+        GD.PrintErr ($"AI QSearch: Board state invalid AFTER UndoMove.");
+      }
+      // ===============================
 
-
-        // --- Score Update & Pruning ---
-        if (score >= beta) return beta; // Fail high (beta cutoff)
-        if (score > alpha) alpha = score; // Update alpha
+      // --- Score Update & Pruning ---
+      if (score >= beta) return beta; // Fail high (beta cutoff)
+      if (score > alpha) alpha = score; // Update alpha
     }
 
     return alpha; // Return alpha (best score found or initial stand-pat alpha)
