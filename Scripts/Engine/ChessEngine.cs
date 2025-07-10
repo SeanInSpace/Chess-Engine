@@ -5,38 +5,177 @@ using System.Threading.Tasks;
 using Godot;
 
 public partial class ChessEngine : Node2D {
-    // --- Dependencies & State ---
+    #region Dependencies & State
     private Bitboard bitboard;
     private int boardWidth;
     private int boardHeight;
     private ChessPiece[][] board; // Logical board state: board[y][x]
     private PlayerColor currentPlayer;
     private ChessBoard chessBoard; // Reference to the visual board node
-    private ChessAI whiteAI;
-    private ChessAI blackAI;
+    #endregion
 
-    // --- Configuration ---
+    #region Configuration
     private string startingFEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
     private const float PieceScale = 0.24f;
+    #endregion
 
-    // --- UI/Debug References ---
+    #region UI & Debug
     private DebugMovePieces debugMovePieces;
     private ToggleWhiteAI toggleWhiteAI;
     private ToggleBlackAI toggleBlackAI;
     private Label currentPlayerLabel;
+    #endregion
 
-    // --- AI State ---
+    #region AI
+    private ChessAI whiteAI;
+    private ChessAI blackAI;
     private bool isAIThinking = false;
     private bool aiMovedThisTurn = false;
 
-    // --- Move History ---
+    public override void _Process (double delta) {
+        if (chessBoard == null || isAIThinking) return;
+
+        bool isWhiteAITurn = currentPlayer == PlayerColor.White && whiteAI != null && (toggleWhiteAI?.IsToggled ?? false);
+        bool isBlackAITurn = currentPlayer == PlayerColor.Black && blackAI != null && (toggleBlackAI?.IsToggled ?? false);
+
+        if (isWhiteAITurn || isBlackAITurn) {
+            if (!aiMovedThisTurn) {
+                isAIThinking = true;
+                aiMovedThisTurn = true;
+                MoveAI ();
+            }
+        }
+    }
+
+    private async void MoveAI () {
+        Move bestMove = null;
+        ChessAI currentAI = (currentPlayer == PlayerColor.White) ? whiteAI : blackAI;
+
+        if (currentAI != null) {
+            bestMove = await Task.Run (() => currentAI.GetBestMove ());
+        }
+
+        isAIThinking = false;
+
+        if (bestMove != null && IsValidBoardPosition ((int) bestMove.From.X, (int) bestMove.From.Y) && IsValidBoardPosition ((int) bestMove.To.X, (int) bestMove.To.Y)) {
+            bool success = RequestMove ((int) bestMove.From.X, (int) bestMove.From.Y, (int) bestMove.To.X, (int) bestMove.To.Y);
+            if (!success) {
+                GD.PrintErr ($"ChessEngine: AI generated move {bestMove.From} to {bestMove.To} was rejected!");
+            }
+        } else if (bestMove == null) {
+            // Game end is handled elsewhere
+        } else {
+            GD.PrintErr ($"ChessEngine: AI returned an invalid move: From {bestMove.From} To {bestMove.To}");
+        }
+    }
+
+    /// <summary>
+    /// Makes a move on the logical board state for AI simulation.
+    /// Uses captured piece info from the passed Move object.
+    /// </summary>
+    public void MakeMove (Move move) {
+        int fromX = (int) move.From.X;
+        int fromY = (int) move.From.Y;
+        int toX = (int) move.To.X;
+        int toY = (int) move.To.Y;
+
+        ChessPiece movingPiece = GetPiece (fromX, fromY);
+        ChessPiece capturedPiece = move.CapturedPiece;
+
+        if (movingPiece == null) {
+            GD.PrintErr ($"MakeMove(Sim) Error: No piece found at {fromX},{fromY} for move {move.From}->{move.To}");
+            return;
+        }
+
+        // Update Bitboard
+        bitboard.ClearPosition (fromX, fromY, movingPiece.GetColor ());
+        if (capturedPiece != null) bitboard.ClearPosition (toX, toY, capturedPiece.GetColor ());
+        bitboard.SetPiece (toX, toY, movingPiece.GetPieceType (), movingPiece.GetColor ());
+
+        // Update Board Array
+        board[toY][toX] = movingPiece;
+        board[fromY][fromX] = null;
+
+        // Update Piece Internal State (Logical Position Only)
+        movingPiece.UpdatePosition (new Vector2I (toX, toY));
+    }
+
+    // Updated UndoMove with simplified bitboard restoration
+    public void UndoMove () {
+        if (moveHistory.Count == 0) return;
+
+        Move lastMove = moveHistory.Pop ();
+        int fromX = (int) lastMove.From.X;
+        int fromY = (int) lastMove.From.Y;
+        int toX = (int) lastMove.To.X;
+        int toY = (int) lastMove.To.Y;
+
+        ChessPiece movingPiece = GetPiece (toX, toY);
+        ChessPiece capturedPiece = lastMove.CapturedPiece;
+
+        string capturedStr = capturedPiece == null ? "null" : capturedPiece.GetPieceType ().ToString ();
+        GD.Print ($"UndoMove: Restoring {movingPiece?.GetPieceType()} to {fromX},{fromY}. Restoring {capturedStr} to {toX},{toY}");
+
+        if (movingPiece == null) {
+            GD.PrintErr ($"UndoMove CRITICAL ERROR: State inconsistency. No piece found at destination {toX},{toY} to undo. Move was {fromX},{fromY} -> {toX},{toY}");
+            //GD.Print (VisualizeBitboard (bitboard));
+            return;
+        }
+
+        // Reverse Board Array Update
+        board[fromY][fromX] = movingPiece;
+        board[toY][toX] = capturedPiece;
+
+        // Reverse Bitboard Update
+        bitboard.ClearPosition (toX, toY, movingPiece.GetColor ());
+        bitboard.SetPiece (fromX, fromY, movingPiece.GetPieceType (), movingPiece.GetColor ());
+        if (capturedPiece != null) {
+            bitboard.SetPiece (toX, toY, capturedPiece.GetPieceType (), capturedPiece.GetColor ());
+        }
+
+        // Reverse Piece Internal State
+        movingPiece.UpdatePosition (new Vector2I (fromX, fromY));
+        movingPiece.DecrementMoveCount ();
+    }
+
+    public int EvaluateBoard (PlayerColor aiPlayer) {
+        int score = 0;
+        for (int x = 0; x < boardWidth; x++) {
+            for (int y = 0; y < boardHeight; y++) {
+                ChessPiece piece = GetPiece (x, y);
+                if (piece != null) {
+                    int pieceValue = GetPieceValue (piece.GetPieceType ());
+                    if (piece.GetColor () == aiPlayer) score += pieceValue;
+                    else score -= pieceValue;
+                }
+            }
+        }
+        return score;
+    }
+
+    private int GetPieceValue (PieceType pieceType) {
+        return pieceType
+        switch {
+            PieceType.Pawn => 100,
+                PieceType.Knight => 320,
+                PieceType.Bishop => 330,
+                PieceType.Rook => 500,
+                PieceType.Queen => 900,
+                PieceType.King => 20000,
+                _ => 0,
+        };
+    }
+    #endregion
+
+    #region Move History
     private Stack<Move> moveHistory = new Stack<Move> ();
+    #endregion
 
     public ChessEngine () {
         ParseFENDimensions (startingFEN);
     }
 
-    // --- Getters ---
+    #region Getters
     public Bitboard GetBitboard () => bitboard;
     public PlayerColor GetCurrentPlayer () => currentPlayer;
     public bool IsAIThinking () => isAIThinking;
@@ -45,19 +184,13 @@ public partial class ChessEngine : Node2D {
 
     public ChessPiece GetPiece (int x, int y) {
         if (IsValidBoardPosition (x, y)) {
-            // Ensure board array indexing matches initialization (y, x)
             return board[y][x];
         }
         return null;
     }
+    #endregion
 
-    // --- Player Switching ---
-    public void SwitchPlayer () {
-        currentPlayer = (currentPlayer == PlayerColor.White) ? PlayerColor.Black : PlayerColor.White;
-        // GD.Print($"Player switched to {currentPlayer}"); // Reduced verbosity
-        aiMovedThisTurn = false;
-    }
-
+    #region Godot Lifecycle
     public override void _Ready () {
         chessBoard = GetNode<ChessBoard> ("ChessBoard");
         if (chessBoard != null) {
@@ -78,25 +211,41 @@ public partial class ChessEngine : Node2D {
                 debugMovePieces = uiContainer.GetNodeOrNull<DebugMovePieces> ("DebugMovePieces");
                 toggleWhiteAI = uiContainer.GetNodeOrNull<ToggleWhiteAI> ("WhiteAI");
                 toggleBlackAI = uiContainer.GetNodeOrNull<ToggleBlackAI> ("BlackAI");
-            } else { GD.PrintErr ("ChessEngine: UI Container not found."); }
-        } catch (Exception ex) { GD.PrintErr ($"ChessEngine: Error getting UI nodes: {ex.Message}"); }
+            } else {
+                GD.PrintErr ("ChessEngine: UI Container not found.");
+            }
+        } catch (Exception ex) {
+            GD.PrintErr ($"ChessEngine: Error getting UI nodes: {ex.Message}");
+        }
 
         whiteAI = new ChessAI (this, PlayerColor.White, 3);
         blackAI = new ChessAI (this, PlayerColor.Black, 3);
     }
+    #endregion
+
+    #region Public API & Core Logic
+    public void SwitchPlayer () {
+        currentPlayer = (currentPlayer == PlayerColor.White) ? PlayerColor.Black : PlayerColor.White;
+        aiMovedThisTurn = false;
+    }
 
     public bool RequestMove (int fromX, int fromY, int toX, int toY) {
         if (chessBoard == null) return false;
+
         ChessPiece pieceToMove = GetPiece (fromX, fromY);
         Vector2I fromPos = new Vector2I (fromX, fromY);
         Vector2I toPos = new Vector2I (toX, toY);
 
-        if (pieceToMove == null) { GD.PrintErr ($"RequestMove: No piece found at {fromX},{fromY}"); return false; }
-        if (pieceToMove.GetColor () != currentPlayer) { /* GD.Print($"RequestMove: Not current player's piece."); */ return false; } // Less verbose
+        if (pieceToMove == null) {
+            GD.PrintErr ($"RequestMove: No piece found at {fromX},{fromY}");
+            return false;
+        }
+        if (pieceToMove.GetColor () != currentPlayer) {
+            return false;
+        }
 
         List<Vector2I> possibleMoves = GetPossiblePieceMovesI (pieceToMove);
         if (!possibleMoves.Contains (toPos)) {
-            // GD.Print($"RequestMove: Move {fromPos} to {toPos} is invalid/illegal."); // Less verbose
             return false;
         }
 
@@ -119,20 +268,18 @@ public partial class ChessEngine : Node2D {
     }
 
     private void ExecuteMove (int fromX, int fromY, int toX, int toY, ChessPiece pieceToMove) {
-        // GD.Print($"ExecuteMove: Moving {pieceToMove?.GetPieceType()} from ({fromX},{fromY}) to ({toX},{toY})"); // Check pieceToMove null
         if (pieceToMove == null) {
             GD.PrintErr ($"ExecuteMove ERROR: pieceToMove is null! Origin: ({fromX},{fromY})");
             return;
         }
-        ChessPiece capturedPiece = GetPiece (toX, toY);
 
+        ChessPiece capturedPiece = GetPiece (toX, toY);
         Move move = new Move (new Vector2I (fromX, fromY), new Vector2I (toX, toY), capturedPiece);
-        moveHistory.Push (move); // Push the *actual* move to history
+        moveHistory.Push (move);
 
         bitboard.ClearPosition (fromX, fromY, pieceToMove.GetColor ());
         if (capturedPiece != null) {
             bitboard.ClearPosition (toX, toY, capturedPiece.GetColor ());
-            // GD.Print($"Captured {capturedPiece.GetPieceType()} at ({toX},{toY})"); // Less verbose
             capturedPiece.QueueFree ();
         }
 
@@ -140,35 +287,32 @@ public partial class ChessEngine : Node2D {
         board[fromY][fromX] = null;
 
         int sqSize = chessBoard.SquarePixelSize;
-        if (sqSize <= 0) { GD.PrintErr ("ExecuteMove: Invalid SquarePixelSize!"); sqSize = 64; }
-        Vector2 targetVisualPosition = new Vector2 (toX * sqSize, toY * sqSize); // Assumes top-left origin
+        if (sqSize <= 0) {
+            GD.PrintErr ("ExecuteMove: Invalid SquarePixelSize!");
+            sqSize = 64;
+        }
+        Vector2 targetVisualPosition = new Vector2 (toX * sqSize, toY * sqSize);
 
-        // --- Debugging AI Sprite Sync ---
         bool isPlayerAI = (pieceToMove.GetColor () == PlayerColor.White && (toggleWhiteAI?.IsToggled ?? false)) ||
             (pieceToMove.GetColor () == PlayerColor.Black && (toggleBlackAI?.IsToggled ?? false));
         if (isPlayerAI) {
             GD.Print ($"AI ExecuteMove: Attempting to set position of {pieceToMove.Name} (Path: {pieceToMove.GetPath()}) to {targetVisualPosition}");
         }
-        // --- End Debugging ---
 
         pieceToMove.Position = targetVisualPosition;
         pieceToMove.UpdatePosition (new Vector2I (toX, toY));
         pieceToMove.IncrementMoveCount ();
     }
+    #endregion
 
-    // ======================================================================
-    // MOVE GENERATION AND VALIDATION
-    // ======================================================================
-
+    #region Move Generation & Validation
     private List<Vector2I> GetPseudoLegalMovesI (ChessPiece piece) {
         if (piece == null) return new List<Vector2I> ();
 
         var pseudoLegalMoves = new List<Vector2I> ();
-        var currentPos = piece.GetBoardPositionI (); // Assuming a Vector2I version exists
+        var currentPos = piece.GetBoardPositionI ();
 
         foreach (IMove moveLogic in piece.GetAllowedMoves ()) {
-            // Each move object now knows how to generate its own valid moves.
-            // No more "isSliding" checks are needed here.
             pseudoLegalMoves.AddRange (moveLogic.GenerateValidMoves (currentPos, piece, this));
         }
 
@@ -179,7 +323,7 @@ public partial class ChessEngine : Node2D {
         Vector2I kingPos = FindKing (player);
         if (kingPos == new Vector2I (-1, -1)) {
             GD.PrintErr ($"IsInCheck CRITICAL ERROR: King not found for player {player}! Check simulation/restoration logic.");
-            GD.Print (VisualizeBitboard (bitboard)); // Uncomment to dump board state on error
+            //GD.Print (VisualizeBitboard (bitboard));
             return false;
         }
 
@@ -193,41 +337,33 @@ public partial class ChessEngine : Node2D {
         return false;
     }
 
-    // Updated IsMoveLegal with simplified restoration
     private bool IsMoveLegal (ChessPiece piece, Vector2I targetPos) {
         Vector2I originalPos = piece.GetBoardPositionI ();
-        ChessPiece capturedPiece = GetPiece (targetPos.X, targetPos.Y); // Piece at target before move
+        ChessPiece capturedPiece = GetPiece (targetPos.X, targetPos.Y);
         PlayerColor movingPlayer = piece.GetColor ();
 
-        // Store state carefully (only need captured piece info for restoration)
         bool wasTargetOccupied = capturedPiece != null;
-        PieceType capturedPieceType = capturedPiece?.GetPieceType () ?? PieceType.Pawn; // Default if null
-        PlayerColor capturedPieceColor = capturedPiece?.GetColor () ?? PlayerColor.White; // Default if null
+        PieceType capturedPieceType = capturedPiece?.GetPieceType () ?? PieceType.Pawn;
+        PlayerColor capturedPieceColor = capturedPiece?.GetColor () ?? PlayerColor.White;
 
-        // --- Simulate Move Logically ---
-        board[targetPos.Y][targetPos.X] = piece; // Update board array
+        // Simulate Move
+        board[targetPos.Y][targetPos.X] = piece;
         board[originalPos.Y][originalPos.X] = null;
-        bitboard.ClearPosition (originalPos.X, originalPos.Y, movingPlayer); // Update bitboard
+        bitboard.ClearPosition (originalPos.X, originalPos.Y, movingPlayer);
         if (capturedPiece != null) bitboard.ClearPosition (targetPos.X, targetPos.Y, capturedPiece.GetColor ());
         bitboard.SetPiece (targetPos.X, targetPos.Y, piece.GetPieceType (), movingPlayer);
-        piece.UpdatePosition (targetPos); // Temporarily update piece's logical position
+        piece.UpdatePosition (targetPos);
 
-        // --- Check if king is safe ---
         bool leavesKingInCheck = IsInCheck (movingPlayer);
 
-        // --- Restore Original State ---
-        piece.UpdatePosition (originalPos); // Restore piece logical position first
-        board[originalPos.Y][originalPos.X] = piece; // Restore board array
-        board[targetPos.Y][targetPos.X] = capturedPiece; // Use the capturedPiece reference directly
+        // Restore State
+        piece.UpdatePosition (originalPos);
+        board[originalPos.Y][originalPos.X] = piece;
+        board[targetPos.Y][targetPos.X] = capturedPiece;
 
-        // Restore bitboard (Simplified Logic)
-        // 1. Clear the bit where the moving piece temporarily landed
         bitboard.ClearPosition (targetPos.X, targetPos.Y, movingPlayer);
-        // 2. Restore the bit for the moving piece at its original position
         bitboard.SetPiece (originalPos.X, originalPos.Y, piece.GetPieceType (), movingPlayer);
-        // 3. If a piece was captured (target was occupied), restore its bit at the target position
         if (wasTargetOccupied) {
-            // Ensure capturedPiece reference is still valid if needed, otherwise use stored type/color
             bitboard.SetPiece (targetPos.X, targetPos.Y, capturedPieceType, capturedPieceColor);
         }
 
@@ -261,17 +397,14 @@ public partial class ChessEngine : Node2D {
 
             foreach (Vector2I targetPos in legalTargets) {
                 ChessPiece captured = GetPiece (targetPos.X, targetPos.Y);
-                allLegalMoves.Add (new Move (fromPos, targetPos, captured)); // Include captured piece
+                allLegalMoves.Add (new Move (fromPos, targetPos, captured));
             }
         }
         return allLegalMoves;
     }
+    #endregion
 
-    // ======================================================================
-    // UTILITY, AI SIMULATION, AND BOARD SETUP
-    // ======================================================================
-
-    public bool IsValidBoardPosition (int x, int y) => x >= 0 && x < boardWidth && y >= 0 && y < boardHeight;
+    #region FEN & Board Setup
     private void ParseFENDimensions (string fen) {
         try {
             string[] fenParts = fen.Split (' ');
@@ -279,8 +412,6 @@ public partial class ChessEngine : Node2D {
             boardHeight = rows.Length;
             boardWidth = 0;
             if (rows.Length > 0) {
-                // This logic correctly handles multi-digit numbers for empty squares
-                // and bracketed tokens for custom pieces.
                 int i = 0;
                 while (i < rows[0].Length) {
                     char c = rows[0][i];
@@ -304,10 +435,6 @@ public partial class ChessEngine : Node2D {
         }
     }
 
-    /// <summary>
-    /// Generates an X-FEN string from the current board state.
-    /// This method can be ADDED to your engine for saving/debugging.
-    /// </summary>
     public string GenerateFEN () {
         string fen = "";
         for (int y = 0; y < boardHeight; y++) {
@@ -331,15 +458,9 @@ public partial class ChessEngine : Node2D {
                 fen += "/";
             }
         }
-        // Note: This doesn't include game state like current player, castling rights, etc.
-        // You would add those parts here as needed.
         return fen;
     }
-    /// <summary>
-    /// Creates the logical board state from the FEN string using token-based parsing.
-    /// This populates the board[][] array with logical piece objects.
-    /// This method REPLACES your existing CreateStartingLayout.
-    /// </summary>
+
     public void CreateStartingLayout () {
         string[] fenParts = startingFEN.Split (' ');
         string boardFEN = fenParts[0];
@@ -347,7 +468,9 @@ public partial class ChessEngine : Node2D {
 
         bitboard = new Bitboard (boardWidth, boardHeight);
         board = new ChessPiece[boardHeight][];
-        for (int i = 0; i < boardHeight; i++) { board[i] = new ChessPiece[boardWidth]; }
+        for (int i = 0; i < boardHeight; i++) {
+            board[i] = new ChessPiece[boardWidth];
+        }
         currentPlayer = (fenParts.Length > 1 && fenParts[1] == "b") ? PlayerColor.Black : PlayerColor.White;
 
         int x = 0;
@@ -383,32 +506,35 @@ public partial class ChessEngine : Node2D {
                 var piece = ChessPiece.FromFENToken (token, new Vector2I (col, row), this);
                 if (piece != null && IsValidBoardPosition (col, row)) {
                     bitboard.SetPiece (col, row, piece.GetPieceType (), piece.GetColor ());
-                    board[row][col] = piece; // Store the logical piece object
+                    board[row][col] = piece;
                     col++;
                 }
             }
         }
     }
-    /// <summary>
-    /// Instantiates the visual sprites based on the logical pieces already created.
-    /// This method REPLACES your existing CreatePieceSprites.
-    /// </summary>
+
     private void CreatePieceSprites () {
-        if (chessBoard == null) { GD.PrintErr ("CreatePieceSprites: ChessBoard is null!"); return; }
-        // Clear any old sprites from the scene tree
+        if (chessBoard == null) {
+            GD.PrintErr ("CreatePieceSprites: ChessBoard is null!");
+            return;
+        }
+
         foreach (Node child in GetChildren ()) {
             if (child is ChessPiece) {
                 child.QueueFree ();
             }
         }
+
         int sqSize = chessBoard.SquarePixelSize;
-        if (sqSize <= 0) { GD.PrintErr ("CreatePieceSprites: Invalid SquarePixelSize!"); sqSize = 64; }
-        // Iterate through the logical board which was populated by CreateStartingLayout
+        if (sqSize <= 0) {
+            GD.PrintErr ("CreatePieceSprites: Invalid SquarePixelSize!");
+            sqSize = 64;
+        }
+
         for (int y = 0; y < boardHeight; y++) {
             for (int x = 0; x < boardWidth; x++) {
-                ChessPiece piece = board[y][x]; // Get the already-created logical piece
+                ChessPiece piece = board[y][x];
                 if (piece != null) {
-                    // The piece object already exists, just set its visual properties and add it to the scene
                     piece.Position = new Vector2 (x * sqSize, y * sqSize);
                     piece.Scale = new Vector2 (PieceScale, PieceScale);
                     AddChild (piece);
@@ -416,130 +542,13 @@ public partial class ChessEngine : Node2D {
             }
         }
     }
-    public override void _Process (double delta) {
-        if (chessBoard == null || isAIThinking) return;
-        bool isWhiteAITurn = currentPlayer == PlayerColor.White && whiteAI != null && (toggleWhiteAI?.IsToggled ?? false);
-        bool isBlackAITurn = currentPlayer == PlayerColor.Black && blackAI != null && (toggleBlackAI?.IsToggled ?? false);
-        if (isWhiteAITurn || isBlackAITurn) {
-            if (!aiMovedThisTurn) { isAIThinking = true; aiMovedThisTurn = true; MoveAI (); }
-        }
-    }
-    private async void MoveAI () {
-        // GD.Print($"ChessEngine: {currentPlayer} AI is thinking..."); // Less verbose
-        Move bestMove = null;
-        ChessAI currentAI = (currentPlayer == PlayerColor.White) ? whiteAI : blackAI;
-        if (currentAI != null) { bestMove = await Task.Run (() => currentAI.GetBestMove ()); }
-        isAIThinking = false;
-        if (bestMove != null && IsValidBoardPosition ((int) bestMove.From.X, (int) bestMove.From.Y) && IsValidBoardPosition ((int) bestMove.To.X, (int) bestMove.To.Y)) {
-            // GD.Print($"ChessEngine: AI found best move: {bestMove.From} to {bestMove.To}"); // Less verbose
-            bool success = RequestMove ((int) bestMove.From.X, (int) bestMove.From.Y, (int) bestMove.To.X, (int) bestMove.To.Y);
-            if (!success) { GD.PrintErr ($"ChessEngine: AI generated move {bestMove.From} to {bestMove.To} was rejected!"); }
-        } else if (bestMove == null) { /* GD.PrintErr($"ChessEngine: AI ({currentPlayer}) failed to find a valid move!"); */ } // Game end handled elsewhere
-        else { GD.PrintErr ($"ChessEngine: AI returned an invalid move: From {bestMove.From} To {bestMove.To}"); }
-    }
+    #endregion
 
-    /// <summary>
-    /// Makes a move on the logical board state for AI simulation.
-    /// Uses captured piece info from the passed Move object.
-    /// </summary>
-    public void MakeMove (Move move) {
-        int fromX = (int) move.From.X;
-        int fromY = (int) move.From.Y;
-        int toX = (int) move.To.X;
-        int toY = (int) move.To.Y;
+    #region Board & Piece Utilities
+    public bool IsValidBoardPosition (int x, int y) => x >= 0 && x < boardWidth && y >= 0 && y < boardHeight;
 
-        // --- Debug Print ---
-        // GD.Print($"MakeMove(Sim): Attempting {move.From} -> {move.To}");
-
-        ChessPiece movingPiece = GetPiece (fromX, fromY);
-        ChessPiece capturedPiece = move.CapturedPiece; // Use captured piece from Move object
-
-        if (movingPiece == null) {
-            // --- More Detailed Debug Print ---
-            GD.PrintErr ($"MakeMove(Sim) Error: No piece found at {fromX},{fromY} for move {move.From}->{move.To}");
-            // GD.Print(VisualizeBitboard(bitboard)); // Optional: Dump board state
-            return;
-        }
-
-        // Update Bitboard
-        bitboard.ClearPosition (fromX, fromY, movingPiece.GetColor ());
-        if (capturedPiece != null) bitboard.ClearPosition (toX, toY, capturedPiece.GetColor ());
-        bitboard.SetPiece (toX, toY, movingPiece.GetPieceType (), movingPiece.GetColor ());
-
-        // Update Board Array
-        board[toY][toX] = movingPiece;
-        board[fromY][fromX] = null;
-
-        // Update Piece Internal State (Logical Position Only)
-        movingPiece.UpdatePosition (new Vector2I (toX, toY));
-    }
-
-    // Updated UndoMove with simplified bitboard restoration
-    public void UndoMove () {
-        if (moveHistory.Count == 0) return; // Expected during initial calculations
-
-        Move lastMove = moveHistory.Pop ();
-        int fromX = (int) lastMove.From.X;
-        int fromY = (int) lastMove.From.Y;
-        int toX = (int) lastMove.To.X;
-        int toY = (int) lastMove.To.Y;
-
-        ChessPiece movingPiece = GetPiece (toX, toY);
-        ChessPiece capturedPiece = lastMove.CapturedPiece;
-
-        // --- Debug Print ---
-        string capturedStr = capturedPiece == null ? "null" : capturedPiece.GetPieceType ().ToString ();
-        GD.Print ($"UndoMove: Restoring {movingPiece?.GetPieceType()} to {fromX},{fromY}. Restoring {capturedStr} to {toX},{toY}");
-
-        if (movingPiece == null) {
-            GD.PrintErr ($"UndoMove CRITICAL ERROR: State inconsistency. No piece found at destination {toX},{toY} to undo. Move was {fromX},{fromY} -> {toX},{toY}");
-            GD.Print (VisualizeBitboard (bitboard)); // Optional: Dump board state
-            // Attempt to recover history? Risky. Best to fix the root cause.
-            return;
-        }
-
-        // Reverse Board Array Update
-        board[fromY][fromX] = movingPiece;
-        board[toY][toX] = capturedPiece;
-
-        // Reverse Bitboard Update (Simplified Logic)
-        // 1. Clear the bit where the moving piece landed
-        bitboard.ClearPosition (toX, toY, movingPiece.GetColor ());
-        // 2. Restore the bit for the moving piece at its original position
-        bitboard.SetPiece (fromX, fromY, movingPiece.GetPieceType (), movingPiece.GetColor ());
-        // 3. If a piece was captured, restore its bit at the target position
-        if (capturedPiece != null) {
-            bitboard.SetPiece (toX, toY, capturedPiece.GetPieceType (), capturedPiece.GetColor ());
-        }
-
-        // Reverse Piece Internal State
-        movingPiece.UpdatePosition (new Vector2I (fromX, fromY));
-        movingPiece.DecrementMoveCount ();
-    }
-
-    public int EvaluateBoard (PlayerColor aiPlayer) {
-        int score = 0;
-        for (int x = 0; x < boardWidth; x++) {
-            for (int y = 0; y < boardHeight; y++) {
-                ChessPiece piece = GetPiece (x, y);
-                if (piece != null) {
-                    int pieceValue = GetPieceValue (piece.GetPieceType ());
-                    if (piece.GetColor () == aiPlayer) score += pieceValue;
-                    else score -= pieceValue;
-                }
-            }
-        }
-        return score;
-    }
-    private int GetPieceValue (PieceType pieceType) {
-        return pieceType
-        switch {
-            PieceType.Pawn => 100, PieceType.Knight => 320, PieceType.Bishop => 330,
-                PieceType.Rook => 500, PieceType.Queen => 900, PieceType.King => 20000,
-                _ => 0
-        };
-    }
     private PlayerColor GetOpponent (PlayerColor player) => player == PlayerColor.White ? PlayerColor.Black : PlayerColor.White;
+
     private Vector2I FindKing (PlayerColor player) {
         for (int y = 0; y < boardHeight; y++) {
             for (int x = 0; x < boardWidth; x++) {
@@ -549,10 +558,9 @@ public partial class ChessEngine : Node2D {
                 }
             }
         }
-        // Returning (-1, -1) is handled by IsInCheck, but log error here too
-        // GD.PrintErr($"FindKing ERROR: King not found for player {player}!");
         return new Vector2I (-1, -1);
     }
+
     private List<ChessPiece> GetAllPiecesOfColor (PlayerColor color) {
         List<ChessPiece> pieces = new List<ChessPiece> ();
         for (int y = 0; y < boardHeight; y++) {
@@ -565,20 +573,19 @@ public partial class ChessEngine : Node2D {
         }
         return pieces;
     }
+    #endregion
 
-    // Helper to visualize board state for debugging
+    #region Validation and Visualization
     public string VisualizeBitboard (Bitboard bb) {
-        System.Text.StringBuilder boardString = new System.Text.StringBuilder ("Bitboard:\n  ");
+        System.Text.StringBuilder boardString = new System.Text.StringBuilder ("Bitboard:\n   ");
         for (int x = 0; x < bb.Width; x++) boardString.Append (x).Append (' ');
         boardString.Append ('\n');
+
         for (int y = 0; y < bb.Height; y++) {
             boardString.Append (y).Append (' ');
             for (int x = 0; x < bb.Width; x++) {
-                // Get the actual piece object from the logical board
                 ChessPiece piece = GetPiece (x, y);
-
                 if (piece != null) {
-                    // Call the correct method on the piece object
                     boardString.Append (piece.GetFENSymbol ()).Append (' ');
                 } else {
                     boardString.Append (". ");
@@ -588,22 +595,16 @@ public partial class ChessEngine : Node2D {
         }
         return boardString.ToString ();
     }
-    /// <summary>
-    /// Compares the board[][] array state with the bitboard state for consistency.
-    /// Prints errors if mismatches are found.
-    /// </summary>
-    /// <param name="context">String description for logging (e.g., "Before MakeMove")</param>
-    /// <returns>True if consistent, False otherwise.</returns>
+
     public bool ValidateBoardState (string context = "") {
         bool consistent = true;
         for (int y = 0; y < boardHeight; y++) {
             for (int x = 0; x < boardWidth; x++) {
-                ChessPiece pieceFromArray = board[y][x]; // Piece reference from the array
+                ChessPiece pieceFromArray = board[y][x];
                 bool pieceFoundOnBitboard = false;
-                PlayerColor bbColor = PlayerColor.White; // Default values
-                PieceType bbType = PieceType.Pawn; // Default values
+                PlayerColor bbColor = PlayerColor.White;
+                PieceType bbType = PieceType.Pawn;
 
-                // Check bitboard state for this square
                 foreach (PlayerColor pCol in Enum.GetValues (typeof (PlayerColor))) {
                     foreach (PieceType pType in Enum.GetValues (typeof (PieceType))) {
                         if (bitboard.HasPiece (x, y, pType, pCol)) {
@@ -616,34 +617,21 @@ public partial class ChessEngine : Node2D {
                     if (pieceFoundOnBitboard) break;
                 }
 
-                // Compare array state vs bitboard state
                 if (pieceFromArray == null && pieceFoundOnBitboard) {
                     GD.PrintErr ($"VALIDATION FAIL ({context}): Square ({x},{y}) is NULL in board[][] but bitboard has {bbColor} {bbType}");
                     consistent = false;
-                    // Optionally break early on first error: return false;
                 } else if (pieceFromArray != null && !pieceFoundOnBitboard) {
                     GD.PrintErr ($"VALIDATION FAIL ({context}): Square ({x},{y}) has {pieceFromArray.GetColor()} {pieceFromArray.GetPieceType()} in board[][] but bitboard is EMPTY");
                     consistent = false;
-                    // Optionally break early: return false;
                 } else if (pieceFromArray != null && pieceFoundOnBitboard) {
-                    // Both have a piece, check if they match
                     if (pieceFromArray.GetColor () != bbColor || pieceFromArray.GetPieceType () != bbType) {
                         GD.PrintErr ($"VALIDATION FAIL ({context}): Square ({x},{y}) mismatch. Array: {pieceFromArray.GetColor()} {pieceFromArray.GetPieceType()}, Bitboard: {bbColor} {bbType}");
                         consistent = false;
-                        // Optionally break early: return false;
                     }
                 }
-                // If pieceFromArray == null && !pieceFoundOnBitboard, it's consistent (empty square)
             }
         }
-        if (!consistent) {
-            // Optionally dump the full board state on validation failure
-            // GD.Print($"--- Board state dump on validation failure ({context}) ---");
-            // GD.Print(VisualizeBitboard(bitboard));
-            // TODO: Add visualization for board[][] array if needed
-        }
-        // else { GD.Print($"Validation OK ({context})"); } // Optional success message
-
         return consistent;
     }
+    #endregion
 }
