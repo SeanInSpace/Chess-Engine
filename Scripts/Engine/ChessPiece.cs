@@ -5,14 +5,10 @@ using Godot;
 public enum PlayerColor { White, Black }
 public enum PieceType { Pawn, Rook, Knight, Bishop, Queen, King, Princess }
 
-//================================================================================
-// REFACTORED CHESSPIECE ABSTRACT CLASS
-//================================================================================
-
 public abstract partial class ChessPiece : Sprite2D {
 	protected PieceType type;
 	protected PlayerColor color;
-	protected Vector2I position; // Changed to Vector2I for consistency with move logic
+	protected Vector2I position;
 	protected ChessEngine engine;
 	protected List<IMove> allowedMoves;
 	protected int moveCount;
@@ -88,7 +84,6 @@ public abstract partial class ChessPiece : Sprite2D {
 			case PieceType.King:
 				symbol = 'k';
 				break;
-				// Note: Princess is handled by its own override.
 			default:
 				symbol = '?';
 				break;

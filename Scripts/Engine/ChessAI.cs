@@ -246,13 +246,33 @@ public class ChessAI {
   // --- Make sure Negamax also has the validation calls ---
   private int Negamax (int depth, int alpha, int beta, PlayerColor playerColor) {
     nodesSearched++;
-    long zobristKey = 0; // CalculateZobristKey(); // Implement Zobrist hashing if used
+    long zobristKey = CalculateZobristKey (); // Calculate the hash for the current board state.
+    int initialAlpha = alpha; // Store the original alpha value to determine the flag later.
 
     // --- Transposition Table Lookup ---
-    Move ttMove = null;
-    // if (transpositionTable.ContainsKey(zobristKey)) { ... } // Add TT logic back if using
+    if (transpositionTable.TryGetValue (zobristKey, out TranspositionEntry ttEntry) && ttEntry.Depth >= depth) {
+      // An entry exists for this position with sufficient depth.
+      switch (ttEntry.Flag) {
+        case TranspositionFlag.Exact:
+          // We have an exact score for this position.
+          return ttEntry.Score;
+        case TranspositionFlag.LowerBound:
+          // The score is at least this high. Update alpha.
+          alpha = Math.Max (alpha, ttEntry.Score);
+          break;
+        case TranspositionFlag.UpperBound:
+          // The score is at most this high. Update beta.
+          beta = Math.Min (beta, ttEntry.Score);
+          break;
+      }
 
-    // --- Base Case: Depth Limit ---
+      // If the updated alpha/beta causes a cutoff, we can return immediately.
+      if (alpha >= beta) {
+        return ttEntry.Score;
+      }
+    }
+
+    // --- Base Case: Depth Limit Reached ---
     if (depth <= 0) {
       return QuiescenceSearch (alpha, beta, playerColor);
     }
@@ -261,62 +281,49 @@ public class ChessAI {
     List<Move> legalMoves = engine.GenerateAllLegalMoves (playerColor);
     if (legalMoves.Count == 0) {
       if (engine.IsInCheck (playerColor)) return -10000 + (maxDepth - depth); // Checkmate
-      else return 0; // Stalemate
+      return 0; // Stalemate
     }
+
+    // Use the move from the transposition table for move ordering if it exists.
+    Move ttMove = ttEntry?.BestMove;
     List<Move> orderedMoves = OrderMoves (legalMoves, ttMove, depth);
 
     // --- Search Moves ---
-    int bestScore = int.MinValue; // Use lower bound for Negamax
+    int bestScore = int.MinValue;
     Move bestMove = null;
 
     foreach (var move in orderedMoves) {
-
-      // === VALIDATION BEFORE MakeMove ===
-      if (!engine.ValidateBoardState ($"Negamax: Before MakeMove {move.From}->{move.To} (Depth {depth})")) {
-        GD.PrintErr ($"AI Negamax: Board state invalid BEFORE MakeMove. Aborting branch?");
-        // continue; // Or return a score?
-      }
-      // =================================
-
-      engine.MakeMove (move); // Use main MakeMove for simulation
-
-      // === VALIDATION AFTER MakeMove ===
-      // if (!engine.ValidateBoardState($"Negamax: After MakeMove {move.From}->{move.To} (Depth {depth})")) { ... }
-      // ================================
-
+      engine.MakeMove (move);
       int score = -Negamax (depth - 1, -beta, -alpha, GetOpponent (playerColor));
+      engine.UndoMove ();
 
-      // === VALIDATION BEFORE UndoMove ===
-      // if (!engine.ValidateBoardState($"Negamax: Before UndoMove {move.From}->{move.To} (Depth {depth})")) { ... }
-      // =================================
-
-      engine.UndoMove (); // Use main UndoMove
-
-      // === VALIDATION AFTER UndoMove ===
-      if (!engine.ValidateBoardState ($"Negamax: After UndoMove {move.From}->{move.To} (Depth {depth})")) {
-        GD.PrintErr ($"AI Negamax: Board state invalid AFTER UndoMove. UndoMove likely bugged.");
-      }
-      // ===============================
-
-      // --- Score Update & Pruning ---
       if (score > bestScore) {
         bestScore = score;
-        bestMove = move; // Track best move for TT storage
+        bestMove = move; // Track the best move found so far.
       }
-      alpha = Math.Max (alpha, score); // Update alpha (fail-soft)
+
+      alpha = Math.Max (alpha, score);
       if (alpha >= beta) {
         // Beta cutoff (Fail-High)
-        if (move.CapturedPiece == null) AddKillerMove (move, depth); // Store killer move
-        // StoreTranspositionEntry(zobristKey, bestScore, depth, TranspositionFlag.LowerBound, bestMove); // Add TT logic
-        return beta; // Return beta on cutoff
+        if (move.CapturedPiece == null) AddKillerMove (move, depth);
+        // Store the result that caused the cutoff.
+        StoreTranspositionEntry (zobristKey, bestScore, depth, TranspositionFlag.LowerBound, bestMove);
+        return beta;
       }
-    } // End foreach move
+    }
 
     // --- Store Transposition Table Entry ---
-    // TranspositionFlag flag = (bestScore > initialAlpha) ? TranspositionFlag.Exact : TranspositionFlag.UpperBound; // Determine flag based on original alpha
-    // StoreTranspositionEntry(zobristKey, bestScore, depth, flag, bestMove); // Add TT logic
+    TranspositionFlag flag;
+    if (bestScore > initialAlpha) {
+      // We found a new best move, so the score is exact.
+      flag = TranspositionFlag.Exact;
+    } else {
+      // We didn't improve on alpha, so this is an upper bound.
+      flag = TranspositionFlag.UpperBound;
+    }
+    StoreTranspositionEntry (zobristKey, bestScore, depth, flag, bestMove);
 
-    return bestScore; // Or return alpha if using fail-soft alpha-beta
+    return bestScore;
   }
 
   // --- Make sure QuiescenceSearch also has validation if it uses Make/Undo ---
