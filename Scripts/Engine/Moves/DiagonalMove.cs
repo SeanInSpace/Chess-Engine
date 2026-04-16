@@ -39,7 +39,6 @@ public class DiagonalMove : IMove {
     while (x != newX && y != newY) {
       ChessPiece piece = engine.GetPiece (x, y);
       if (piece != null) return true;
-      GD.Print (piece);
       x += xDirection;
       y += yDirection;
     }

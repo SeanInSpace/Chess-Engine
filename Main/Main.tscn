@@ -1,8 +1,8 @@
 [gd_scene load_steps=4 format=3 uid="uid://mdggxb0c7nc4"]
 
-[ext_resource type="Script" path="res://Scripts/Engine/ChessEngine.cs" id="1_ji4js"]
-[ext_resource type="Script" path="res://Scripts/Engine/CameraController.cs" id="2_0hf41"]
-[ext_resource type="Script" path="res://Scripts/Engine/UI Scripts/DebugMovePieces.cs" id="3_biv5v"]
+[ext_resource type="Script" uid="uid://b3w378tvdnf5f" path="res://Scripts/Engine/ChessEngine.cs" id="1_ji4js"]
+[ext_resource type="Script" uid="uid://u2l10nfmfp4y" path="res://Scripts/Engine/CameraController.cs" id="2_0hf41"]
+[ext_resource type="Script" uid="uid://c4pybnf3rrrsa" path="res://Scripts/Engine/UI Scripts/DebugMovePieces.cs" id="3_biv5v"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ji4js")
