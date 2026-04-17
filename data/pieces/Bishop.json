@@ -1,0 +1,9 @@
+{
+	"id": "Bishop",
+	"fenChar": "B",
+	"tags": [],
+	"moves": [
+		{ "type": "DiagonalMove", "distance": 8 },
+		{ "type": "DiagonalCapture", "distance": 8 }
+	]
+}

@@ -1,0 +1,9 @@
+{
+	"id": "Knight",
+	"fenChar": "N",
+	"tags": [],
+	"moves": [
+		{ "type": "LMove", "legA": 2, "legB": 1 },
+		{ "type": "LCapture", "legA": 2, "legB": 1 }
+	]
+}

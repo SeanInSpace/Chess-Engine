@@ -1,0 +1,11 @@
+{
+	"id": "Queen",
+	"fenChar": "Q",
+	"tags": [],
+	"moves": [
+		{ "type": "OrthogonalMove", "distance": 8 },
+		{ "type": "OrthogonalCapture", "distance": 8 },
+		{ "type": "DiagonalMove", "distance": 8 },
+		{ "type": "DiagonalCapture", "distance": 8 }
+	]
+}

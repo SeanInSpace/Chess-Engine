@@ -1,62 +1,36 @@
-using System;
-using Godot;
+using System.Collections.Generic;
+using System.Linq;
 
+// Slides any number of squares (up to `distance`) along a single axis to an
+// empty square. No capture — pair with OrthogonalCapture.
+//
+// Pure movement primitive: threatens no squares (attack/defense is the
+// capture primitive's job).
 public class OrthogonalMove : IMove {
-  private readonly int distance;
+	private static readonly (int dx, int dy)[] Directions = {
+		(1, 0), (-1, 0), (0, 1), (0, -1)
+	};
 
-  public OrthogonalMove (int distance) {
-    this.distance = distance;
-  }
+	private readonly int distance;
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
-    if (currentPosition == newPosition) return false; // The positions are the same
+	public OrthogonalMove (int distance) {
+		this.distance = distance;
+	}
 
-    int currentX = (int) currentPosition.X;
-    int currentY = (int) currentPosition.Y;
-    int newX = (int) newPosition.X;
-    int newY = (int) newPosition.Y;
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-    return currentPosition != newPosition &&
-      IsMovingOrthogonally (currentX, newX, currentY, newY) &&
-      IsMovingWithinDistance (newY, currentY) &&
-      !IsPieceBlockingPath (currentX, newX, currentY, newY, engine) &&
-      IsValidTarget (newX, newY, engine);
-  }
+		foreach (var (dx, dy) in Directions) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (dx * step, dy * step);
+				if (!board.InBounds (target)) break;
+				if (board.GetPiece (target) != null) break; // blocked
+				yield return new SimpleMove (from, target, mover);
+			}
+		}
+	}
 
-  private static bool IsMovingOrthogonally (int currentX, int newX, int currentY, int newY) {
-    return currentX == newX || currentY == newY;
-  }
-
-  private bool IsMovingWithinDistance (int newY, int currentY) {
-    return Math.Abs (newY - currentY) <= distance;
-  }
-
-  private static bool IsPieceBlockingPath (int currentX, int newX, int currentY, int newY, ChessEngine engine) {
-    int xDirection = newX > currentX ? 1 : -1;
-    int yDirection = newY > currentY ? 1 : -1;
-
-    // If moving along the x-axis
-    if (currentY == newY) {
-      for (int x = currentX + xDirection; x != newX; x += xDirection) {
-        if (engine.GetPiece (x, currentY) != null) {
-          return true;
-        }
-      }
-    }
-    // If moving along the y-axis
-    else if (currentX == newX) {
-      for (int y = currentY + yDirection; y != newY; y += yDirection) {
-        if (engine.GetPiece (currentX, y) != null) {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  }
-
-  private static bool IsValidTarget (int newX, int newY, ChessEngine engine) {
-    ChessPiece targetPiece = engine.GetPiece (newX, newY);
-    return targetPiece == null;
-  }
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
 }

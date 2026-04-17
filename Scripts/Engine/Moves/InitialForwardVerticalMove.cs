@@ -1,51 +1,44 @@
-using System;
-using Godot;
+using System.Collections.Generic;
+using System.Linq;
 
+// First-move-only multi-square forward push (the pawn's two-square jump).
+// Emits a DoublePawnPushAction instead of a SimpleMove so the en-passant
+// target is set on the board.
 public class InitialForwardVerticalMove : IMove {
-	private int distance;
+	private readonly int distance;
 
 	public InitialForwardVerticalMove (int distance) {
 		this.distance = distance;
 	}
 
-	public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
-		int currentX = (int) currentPosition.X;
-		int currentY = (int) currentPosition.Y;
-		int newX = (int) newPosition.X;
-		int newY = (int) newPosition.Y;
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
+		if (mover.MoveCount > 0) yield break;
 
-		return currentPosition != newPosition &&
-			IsMovingForward (currentX, newX, currentY, newY) &&
-			IsMovingWithinDistance (newY, currentY) &&
-			!IsPieceBlockingPath (currentX, currentY, newY, engine) &&
-			IsValidTarget (newX, newY, engine);
+		// Must be on the home rank for the piece's color. This prevents
+		// FEN-placed pawns on non-starting ranks from double-jumping (they
+		// have MoveCount=0 but aren't actually unmoved).
+		int startRank = mover.Color == PieceColor.White ? 1 : board.Height - 2;
+		if (from.Y != startRank) yield break;
 
-	}
-	private static bool IsFirstMove (ChessPiece currentPiece) {
-		return currentPiece.GetMoveCount () == 0;
-	}
+		int forward = mover.Color == PieceColor.White ? +1 : -1;
 
-	private static bool IsMovingForward (int currentX, int newX, int currentY, int newY) {
-		return currentX == newX && newY > currentY;
-	}
-	private bool IsMovingWithinDistance (int newY, int currentY) {
-		return Math.Abs (newY - currentY) <= distance;
-	}
-	private static bool IsPieceBlockingPath (int currentX, int currentY, int newY, ChessEngine engine) {
-		int yDirection = newY > currentY ? 1 : -1;
-
-		int y = currentY + yDirection;
-
-		while (y != newY) {
-			ChessPiece piece = engine.GetPiece (currentX, y);
-			if (piece != null) return true;
-			y += yDirection;
+		// Path including destination must be entirely empty.
+		for (int step = 1; step <= distance; step++) {
+			var sq = from.Offset (0, forward * step);
+			if (!board.InBounds (sq)) yield break;
+			if (board.GetPiece (sq) != null) yield break;
 		}
 
-		return false;
+		var target = from.Offset (0, forward * distance);
+		// The skipped square is one step forward from origin (where the pawn
+		// "passed through"). This becomes the en-passant target.
+		var skipped = from.Offset (0, forward);
+
+		yield return new DoublePawnPushAction (from, target, mover, skipped);
 	}
-	private static bool IsValidTarget (int newX, int newY, ChessEngine engine) {
-		ChessPiece targetPiece = engine.GetPiece (newX, newY);
-		return targetPiece == null;
-	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
 }

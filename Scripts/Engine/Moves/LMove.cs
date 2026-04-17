@@ -1,32 +1,43 @@
-using System;
-using Godot;
+using System.Collections.Generic;
+using System.Linq;
+
+// Knight-style L-shape jump to an empty square. Parameters are the two leg
+// lengths, so the same primitive serves variants (camels = (3,1), zebras =
+// (3,2), etc.). Pure movement — no attacks (LCapture is the attack twin).
 public class LMove : IMove {
-  private int forward;
-  private int sideways;
+	private readonly int legA;
+	private readonly int legB;
 
-  public LMove (int forward, int sideways) {
-    this.forward = forward;
-    this.sideways = sideways;
-  }
+	public LMove (int legA, int legB) {
+		this.legA = legA;
+		this.legB = legB;
+	}
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
-    int currentX = (int) currentPosition.X;
-    int currentY = (int) currentPosition.Y;
-    int newX = (int) newPosition.X;
-    int newY = (int) newPosition.Y;
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-    return currentPosition != newPosition &&
-      IsMovingInLShape (currentX, newX, currentY, newY) &&
-      IsValidTarget (newX, newY, engine);
-  }
+		foreach (var (dx, dy) in LShapeOffsets (legA, legB)) {
+			var target = from.Offset (dx, dy);
+			if (!board.InBounds (target)) continue;
+			if (board.GetPiece (target) != null) continue;
+			yield return new SimpleMove (from, target, mover);
+		}
+	}
 
-  private bool IsMovingInLShape (int currentX, int newX, int currentY, int newY) {
-    return (Math.Abs (newX - currentX) == forward && Math.Abs (newY - currentY) == sideways) ||
-      (Math.Abs (newX - currentX) == sideways && Math.Abs (newY - currentY) == forward);
-  }
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
 
-  private static bool IsValidTarget (int newX, int newY, ChessEngine engine) {
-    ChessPiece targetPiece = engine.GetPiece (newX, newY);
-    return targetPiece == null;
-  }
+	internal static IEnumerable<(int dx, int dy)> LShapeOffsets (int a, int b) {
+		yield return (+a, +b);
+		yield return (+a, -b);
+		yield return (-a, +b);
+		yield return (-a, -b);
+		if (a != b) {
+			yield return (+b, +a);
+			yield return (+b, -a);
+			yield return (-b, +a);
+			yield return (-b, -a);
+		}
+	}
 }

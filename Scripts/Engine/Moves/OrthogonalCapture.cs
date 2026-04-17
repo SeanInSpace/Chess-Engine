@@ -1,65 +1,50 @@
-using System;
-using Godot;
+using System.Collections.Generic;
 
+// Slides up to `distance` squares along a single axis to capture an enemy
+// piece. The first non-empty square in each direction is the only capture
+// candidate; pieces beyond it are blocked.
+//
+// Attacks every square on each ray up to and including the first piece
+// encountered (own or enemy). Friendly pieces are still "defended" by the
+// attack relation — important for "can the king capture this attacker"
+// queries during check evasion.
 public class OrthogonalCapture : IMove {
-  private readonly int distance;
+	private static readonly (int dx, int dy)[] Directions = {
+		(1, 0), (-1, 0), (0, 1), (0, -1)
+	};
 
-  public OrthogonalCapture (int distance) {
-	this.distance = distance;
-  }
+	private readonly int distance;
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
-	if (currentPosition == newPosition) return false; // The positions are the same
-
-	int currentX = (int) currentPosition.X;
-	int currentY = (int) currentPosition.Y;
-	int newX = (int) newPosition.X;
-	int newY = (int) newPosition.Y;
-
-	ChessPiece movingPiece = engine.GetPiece (currentX, currentY);
-	if (movingPiece == null) return false;
-
-	return currentPosition != newPosition &&
-	  IsMovingOrthogonally (currentX, newX, currentY, newY) &&
-	  IsMovingWithinDistance (newY, currentY) &&
-	  !IsPieceBlockingPath (currentX, newX, currentY, newY, engine) &&
-	  IsValidTarget (newX, newY, movingPiece.GetColor (), engine);
-  }
-
-  private static bool IsMovingOrthogonally (int currentX, int newX, int currentY, int newY) {
-	return currentX == newX || currentY == newY;
-  }
-
-  private bool IsMovingWithinDistance (int newY, int currentY) {
-	return Math.Abs (newY - currentY) <= distance;
-  }
-
-  private static bool IsPieceBlockingPath (int currentX, int newX, int currentY, int newY, ChessEngine engine) {
-	int xDirection = newX > currentX ? 1 : -1;
-	int yDirection = newY > currentY ? 1 : -1;
-
-	// If moving along the x-axis
-	if (currentY == newY) {
-	  for (int x = currentX + xDirection; x != newX; x += xDirection) {
-		if (engine.GetPiece (x, currentY) != null) {
-		  return true;
-		}
-	  }
-	}
-	// If moving along the y-axis
-	else if (currentX == newX) {
-	  for (int y = currentY + yDirection; y != newY; y += yDirection) {
-		if (engine.GetPiece (currentX, y) != null) {
-		  return true;
-		}
-	  }
+	public OrthogonalCapture (int distance) {
+		this.distance = distance;
 	}
 
-	return false;
-  }
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-  private static bool IsValidTarget (int newX, int newY, PieceColor movingColor, ChessEngine engine) {
-	ChessPiece targetPiece = engine.GetPiece (newX, newY);
-	return targetPiece != null && targetPiece.GetColor () != movingColor;
-  }
+		foreach (var (dx, dy) in Directions) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (dx * step, dy * step);
+				if (!board.InBounds (target)) break;
+				var occupant = board.GetPiece (target);
+				if (occupant == null) continue;
+				if (occupant.Color != mover.Color) {
+					yield return new CaptureMove (from, target, mover, occupant);
+				}
+				break;
+			}
+		}
+	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) {
+		foreach (var (dx, dy) in Directions) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (dx * step, dy * step);
+				if (!board.InBounds (target)) break;
+				yield return target;
+				if (board.GetPiece (target) != null) break; // ray ends at first piece
+			}
+		}
+	}
 }

@@ -1,69 +1,55 @@
-using System;
-using Godot;
+using System.Collections.Generic;
 
+// Pawn-style diagonal capture: up to `distance` squares forward and the same
+// distance sideways onto an enemy piece. (For standard pawns, distance == 1.)
+//
+// Skips back-rank captures — those require promotion and are handled by
+// PromotionMove.
+//
+// Attacks both forward diagonals up to `distance` regardless of occupancy
+// — this is what makes a pawn's diagonal squares "attacked" even when empty.
 public class ForwardDiagonalCapture : IMove {
-  private readonly int distance;
+	private readonly int distance;
 
-  public ForwardDiagonalCapture (int distance) {
-    this.distance = distance;
-  }
+	public ForwardDiagonalCapture (int distance) {
+		this.distance = distance;
+	}
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
-    if (currentPosition == newPosition) return false; // The positions are the same
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-    int currentX = (int) currentPosition.X;
-    int currentY = (int) currentPosition.Y;
-    int newX = (int) newPosition.X;
-    int newY = (int) newPosition.Y;
+		int forward = mover.Color == PieceColor.White ? +1 : -1;
+		int backRank = mover.Color == PieceColor.White ? board.Height - 1 : 0;
 
-    ChessPiece currentPiece = engine.GetPiece (currentX, currentY);
-    PieceColor pieceColor = currentPiece.GetColor ();
+		foreach (int sideways in new[] { -1, +1 }) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (sideways * step, forward * step);
+				if (!board.InBounds (target)) break;
+				if (target.Y == backRank) break; // promotion territory
+				var occupant = board.GetPiece (target);
+				if (occupant == null) continue;
+				if (occupant.Color != mover.Color) {
+					yield return new CaptureMove (from, target, mover, occupant);
+				}
+				break;
+			}
+		}
+	}
 
-    return currentPosition != newPosition &&
-      IsMovingDiagonally (currentX, newX, currentY, newY) &&
-      IsMovingWithinDistance (newY, currentY) &&
-      IsMovingInCorrectDirection (newY, currentY, pieceColor) &&
-      !IsPieceBlockingPath (currentX, newX, currentY, newY, engine) &&
-      IsValidTarget (newX, newY, pieceColor, engine);
-  }
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-  private static bool IsMovingDiagonally (int currentX, int newX, int currentY, int newY) {
-    // if |x1 - x2| == |y1 - y2| then the move is diagonal
-    return Math.Abs (currentX - newX) == Math.Abs (currentY - newY);
-  }
+		int forward = mover.Color == PieceColor.White ? +1 : -1;
 
-  private bool IsMovingWithinDistance (int newY, int currentY) {
-    return Math.Abs (newY - currentY) <= distance;
-  }
-
-  private bool IsMovingInCorrectDirection (int newY, int currentY, PieceColor pieceColor) {
-    int expectedYChange = pieceColor == PieceColor.White ? distance : -distance;
-    if (pieceColor == PieceColor.White) {
-      return newY - currentY >= expectedYChange;
-    } else {
-      return newY - currentY <= expectedYChange;
-    }
-  }
-
-  private static bool IsPieceBlockingPath (int currentX, int newX, int currentY, int newY, ChessEngine engine) {
-    int xDirection = newX > currentX ? 1 : -1;
-    int yDirection = newY > currentY ? 1 : -1;
-
-    int x = currentX + xDirection;
-    int y = currentY + yDirection;
-
-    while (x != newX && y != newY) {
-      ChessPiece piece = engine.GetPiece (x, y);
-      if (piece != null) return true;
-      x += xDirection;
-      y += yDirection;
-    }
-
-    return false;
-  }
-
-  private static bool IsValidTarget (int newX, int newY, PieceColor pieceColor, ChessEngine engine) {
-    ChessPiece targetPiece = engine.GetPiece (newX, newY);
-    return targetPiece != null && targetPiece.GetColor () != pieceColor;
-  }
+		foreach (int sideways in new[] { -1, +1 }) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (sideways * step, forward * step);
+				if (!board.InBounds (target)) break;
+				yield return target; // attack squares include back rank
+				if (board.GetPiece (target) != null) break;
+			}
+		}
+	}
 }

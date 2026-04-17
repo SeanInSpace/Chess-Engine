@@ -1,55 +1,43 @@
-using System;
-using Godot;
+using System.Collections.Generic;
 
+// Slides up to `distance` squares along a diagonal to capture an enemy piece.
 public class DiagonalCapture : IMove {
-  private readonly int distance;
+	private static readonly (int dx, int dy)[] Directions = {
+		(1, 1), (1, -1), (-1, 1), (-1, -1)
+	};
 
-  public DiagonalCapture (int distance) {
-	this.distance = distance;
-  }
+	private readonly int distance;
 
-  public bool IsValidMove (Vector2 currentPosition, Vector2 newPosition, ChessEngine engine) {
-	int currentX = (int) currentPosition.X;
-	int currentY = (int) currentPosition.Y;
-	int newX = (int) newPosition.X;
-	int newY = (int) newPosition.Y;
-	ChessPiece currentPiece = engine.GetPiece (currentX, currentY);
-	PieceColor pieceColor = currentPiece.GetColor ();
-
-	return currentPosition != newPosition &&
-	  IsMovingDiagonally (currentX, newX, currentY, newY) &&
-	  IsMovingWithinDistance (newY, currentY) &&
-	  !IsPieceBlockingPath (currentX, newX, currentY, newY, engine) &&
-	  IsValidTarget (newX, newY, pieceColor, engine);
-  }
-
-  private static bool IsMovingDiagonally (int currentX, int newX, int currentY, int newY) {
-	return Math.Abs (currentX - newX) == Math.Abs (currentY - newY);
-  }
-
-  private bool IsMovingWithinDistance (int newY, int currentY) {
-	return Math.Abs (newY - currentY) <= distance;
-  }
-
-  private static bool IsPieceBlockingPath (int currentX, int newX, int currentY, int newY, ChessEngine engine) {
-	int xDirection = newX > currentX ? 1 : -1;
-	int yDirection = newY > currentY ? 1 : -1;
-
-	int x = currentX + xDirection;
-	int y = currentY + yDirection;
-
-	while (x != newX && y != newY) {
-	  ChessPiece piece = engine.GetPiece (x, y);
-	  if (piece != null) return true;
-	  x += xDirection;
-	  y += yDirection;
+	public DiagonalCapture (int distance) {
+		this.distance = distance;
 	}
 
-	return false;
-  }
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-  private static bool IsValidTarget (int newX, int newY, PieceColor pieceColor, ChessEngine engine) {
-	ChessPiece targetPiece = engine.GetPiece (newX, newY);
-	return targetPiece != null && targetPiece.GetColor () != pieceColor;
-  }
+		foreach (var (dx, dy) in Directions) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (dx * step, dy * step);
+				if (!board.InBounds (target)) break;
+				var occupant = board.GetPiece (target);
+				if (occupant == null) continue;
+				if (occupant.Color != mover.Color) {
+					yield return new CaptureMove (from, target, mover, occupant);
+				}
+				break;
+			}
+		}
+	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) {
+		foreach (var (dx, dy) in Directions) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (dx * step, dy * step);
+				if (!board.InBounds (target)) break;
+				yield return target;
+				if (board.GetPiece (target) != null) break;
+			}
+		}
+	}
 }
