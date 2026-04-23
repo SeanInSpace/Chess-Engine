@@ -74,6 +74,14 @@ public partial class ChessEngine : Node2D {
 		statusLabel.AddThemeFontSizeOverride ("font_size", 20);
 		canvasLayer.AddChild (statusLabel);
 
+		// --- menu button ---
+		var menuBtn = new Button {
+			Text = "Menu",
+			Position = new Vector2 (1078, 130),
+		};
+		menuBtn.Pressed += () => GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
+		canvasLayer.AddChild (menuBtn);
+
 		// --- notation panel (right side) ---
 		var notationScroll = new ScrollContainer {
 			Position = new Vector2 (1078, 160),
