@@ -19,6 +19,11 @@ run/main_scene="res://Main/Main Menu.tscn"
 config/features=PackedStringArray("4.6", "C#", "Forward Plus")
 config/icon="res://icon.svg"
 
+[autoload]
+
+SteamManager="*res://Scripts/Autoloads/SteamManager.cs"
+GameConfig="*res://Scripts/Autoloads/GameConfig.cs"
+
 [display]
 
 window/stretch/mode="canvas_items"

@@ -55,7 +55,8 @@ public partial class MainMenu : Control {
 		buttonColumn.AddThemeConstantOverride ("separation", 12);
 		root.AddChild (buttonColumn);
 
-		AddMenuButton ("Play vs Human", OnPlayHuman);
+		AddMenuButton ("Local Game", OnLocalGame);
+		AddMenuButton ("Online Game", OnOnlineGame);
 		AddMenuButton ("Play vs AI", OnPlayAI);
 		AddMenuButton ("Piece Creation", OnPieceCreation);
 		AddMenuButton ("Settings", OnSettings);
@@ -86,8 +87,15 @@ public partial class MainMenu : Control {
 
 	// ==================== CALLBACKS ====================
 
-	private void OnPlayHuman () {
+	private void OnLocalGame () {
+		var config = GetNode<GameConfig> ("/root/GameConfig");
+		config.Reset ();
+		config.Mode = GameConfig.GameMode.LocalHuman;
 		GetTree ().ChangeSceneToFile ("res://Main/Main.tscn");
+	}
+
+	private void OnOnlineGame () {
+		GetTree ().ChangeSceneToFile ("res://Lobby/Lobby.tscn");
 	}
 
 	private void OnPlayAI () {

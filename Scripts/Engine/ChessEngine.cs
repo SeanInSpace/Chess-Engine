@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using Godot;
 
 // Drives the game loop, owns the authoritative BoardState, and synchronises
-// a parallel dictionary of PieceView sprites for display. Phase 7 adds UI
-// polish: legal-move highlights (toggle-able), promotion dialog, status
-// banner, and algebraic-notation move log.
+// a parallel dictionary of PieceView sprites for display.
+//
+// Network-aware: when GameConfig.Mode is NetworkHost or NetworkClient, the
+// engine gates input to the local player's turn, sends/receives moves via
+// NetworkManager, syncs clocks, and provides resign/draw/chat UI.
+// All network paths are guarded by `if (isNetworkGame)` so the local-play
+// code path is unchanged.
 public partial class ChessEngine : Node2D {
 	// --- core state ---
 	private DebugMovePieces debugMovePieces;
@@ -37,6 +42,30 @@ public partial class ChessEngine : Node2D {
 	private int moveNumber = 1;
 	private bool gameOver;
 
+	// --- network ---
+	private GameConfig config;
+	private NetworkManager network;
+	private bool isNetworkGame;
+	private PieceColor localColor;
+	private bool isRemoteMove; // true while processing incoming network move
+
+	// --- clock ---
+	private ChessClock clock;
+	private Label whiteClockLabel;
+	private Label blackClockLabel;
+	private double clockSyncTimer;
+	private const double ClockSyncInterval = 5.0;
+
+	// --- chat ---
+	private VBoxContainer chatContainer;
+	private RichTextLabel chatHistory;
+	private LineEdit chatInput;
+
+	// --- resign / draw ---
+	private Button resignButton;
+	private Button drawButton;
+	private bool drawOfferPending;
+
 	// --- constants ---
 	private const int SquareSize = 34;
 	private const int PieceOffset = 17;
@@ -49,47 +78,51 @@ public partial class ChessEngine : Node2D {
 	}
 
 	public override void _Ready () {
+		config = GetNode<GameConfig> ("/root/GameConfig");
+		isNetworkGame = config.Mode != GameConfig.GameMode.LocalHuman;
+		localColor = config.LocalColor;
+		if (isNetworkGame) startingFEN = config.StartingFen;
+
 		AddChild (new ChessBoard ());
 		if (!PieceLibrary.IsInitialized) PieceLibrary.Initialize ();
 		board = Fen.Parse (startingFEN);
 		BuildPieceViews ();
 
-		// --- wire toggle buttons ---
+		// --- toggle buttons ---
 		debugMovePieces = (DebugMovePieces) GetNode ("Camera2D/CanvasLayer/GridContainer/CheckButton");
+		debugMovePieces.Text = "Debug";
 
 		var highlightToggle = GetNode<CheckButton> ("Camera2D/CanvasLayer/GridContainer/CheckButton2");
 		highlightToggle.Text = "Hints";
 		highlightToggle.ButtonPressed = true;
 		highlightToggle.Toggled += pressed => showLegalMoves = pressed;
 
-		// Label the debug button too (never had text).
-		debugMovePieces.Text = "Debug";
-
-		// --- status label (top of CanvasLayer) ---
 		var canvasLayer = GetNode<CanvasLayer> ("Camera2D/CanvasLayer");
-		statusLabel = new Label {
-			Position = new Vector2 (20, 10),
-		};
+
+		// --- status label ---
+		statusLabel = new Label { Position = new Vector2 (20, 10) };
 		statusLabel.AddThemeColorOverride ("font_color", Colors.White);
 		statusLabel.AddThemeFontSizeOverride ("font_size", 20);
 		canvasLayer.AddChild (statusLabel);
 
 		// --- menu button ---
-		var menuBtn = new Button {
-			Text = "Menu",
-			Position = new Vector2 (1078, 130),
+		var menuBtn = new Button { Text = "Menu", Position = new Vector2 (1078, 130) };
+		menuBtn.Pressed += () => {
+			if (isNetworkGame) {
+				network?.Shutdown ();
+				config.Network = null;
+			}
+			GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
 		};
-		menuBtn.Pressed += () => GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
 		canvasLayer.AddChild (menuBtn);
 
-		// --- notation panel (right side) ---
+		// --- notation panel ---
 		var notationScroll = new ScrollContainer {
 			Position = new Vector2 (1078, 160),
-			Size = new Vector2 (200, 400),
+			Size = new Vector2 (200, 200),
 		};
 		notationLabel = new RichTextLabel {
-			BbcodeEnabled = true,
-			FitContent = true,
+			BbcodeEnabled = true, FitContent = true,
 			CustomMinimumSize = new Vector2 (190, 0),
 			ScrollFollowing = true,
 		};
@@ -97,7 +130,44 @@ public partial class ChessEngine : Node2D {
 		notationScroll.AddChild (notationLabel);
 		canvasLayer.AddChild (notationScroll);
 
+		// --- network setup ---
+		if (isNetworkGame) {
+			network = config.Network;
+			if (network != null) {
+				network.MessageReceived += OnNetworkMessage;
+				network.Transport.PeerDisconnected += OnPeerDisconnected;
+			}
+			// Flip board if playing as Black.
+			if (localColor == PieceColor.Black && whiteAtBottom) FlipBoard ();
+
+			BuildNetworkUI (canvasLayer);
+		}
+
+		// --- clock setup ---
+		if (config.TimePreset != TimeControlPreset.None) {
+			clock = new ChessClock (config.BaseTimeSeconds, config.IncrementSeconds);
+			clock.OnFlag += OnClockFlag;
+			clock.Start ();
+			BuildClockUI (canvasLayer);
+		}
+
 		UpdateStatusLabel ();
+	}
+
+	public override void _Process (double delta) {
+		if (clock != null && !gameOver) {
+			clock.Update (delta);
+			UpdateClockDisplay ();
+
+			// Host sends periodic clock sync.
+			if (isNetworkGame && config.Mode == GameConfig.GameMode.NetworkHost) {
+				clockSyncTimer += delta;
+				if (clockSyncTimer >= ClockSyncInterval) {
+					clockSyncTimer = 0;
+					SendClockSync ();
+				}
+			}
+		}
 	}
 
 	public override void _Input (InputEvent @event) {
@@ -114,7 +184,9 @@ public partial class ChessEngine : Node2D {
 	private void HandleMouseClick () {
 		if (gameOver) return;
 
-		// --- promotion dialog intercept ---
+		// Network: ignore input when it's the opponent's turn.
+		if (isNetworkGame && board.SideToMove != localColor) return;
+
 		if (awaitingPromotion) {
 			HandlePromotionClick ();
 			return;
@@ -142,12 +214,8 @@ public partial class ChessEngine : Node2D {
 	private void HandleSelectedPieceMove (Position to) {
 		var from = selectedPiecePosition.Value;
 		var moving = board.GetPiece (from);
-		if (moving == null) {
-			Deselect ();
-			return;
-		}
+		if (moving == null) { Deselect (); return; }
 
-		// Clicking on own piece → re-select.
 		var occupant = board.GetPiece (to);
 		if (occupant != null && occupant.Color == board.SideToMove && to != from) {
 			selectedPiecePosition = to;
@@ -161,7 +229,6 @@ public partial class ChessEngine : Node2D {
 		}
 
 		if (action is PromotionAction) {
-			// Show the dialog instead of applying immediately.
 			ShowPromotionDialog (from, to, moving, board.GetPiece (to));
 			return;
 		}
@@ -180,18 +247,44 @@ public partial class ChessEngine : Node2D {
 	// ====================== MOVE EXECUTION ======================
 
 	private void ExecuteMove (MoveAction action) {
+		var sideJustMoved = board.SideToMove;
 		ApplyAction (action);
 		board.SwitchSide ();
+
+		if (clock != null) {
+			clock.SwitchSide (sideJustMoved);
+			if (isNetworkGame && config.Mode == GameConfig.GameMode.NetworkHost) {
+				SendClockSync ();
+				clockSyncTimer = 0;
+			}
+		}
+
 		RecordNotation (action);
 		UpdateStatusLabel ();
 		ClearHighlights ();
 		selectedPiecePosition = null;
+
+		// Send move to remote player.
+		if (isNetworkGame && !isRemoteMove && network != null) {
+			var payload = new MovePayload {
+				FromX = action.From.X, FromY = action.From.Y,
+				ToX = action.To.X, ToY = action.To.Y,
+				PromotionChoice = (action is PromotionAction pa) ? pa.PromotedToId : null,
+			};
+			network.Send (new NetMessage {
+				Type = NetMessageType.Move,
+				Payload = JsonSerializer.Serialize (payload),
+			});
+		}
 	}
 
-	private MoveAction FindMoveAction (PieceData piece, Position from, Position to) {
+	private MoveAction FindMoveAction (PieceData piece, Position from, Position to,
+									   string promotionFilter = null) {
 		foreach (var primitive in piece.Moves) {
 			foreach (var action in Enumerable.ToList (primitive.GenerateMoves (board, from))) {
 				if (action.To != to) continue;
+				if (promotionFilter != null && action is PromotionAction pa
+					&& pa.PromotedToId != promotionFilter) continue;
 				if (debugMovePieces.IsToggled) return action;
 				if (Rules.IsLegal (board, action, piece.Color)) return action;
 			}
@@ -208,15 +301,11 @@ public partial class ChessEngine : Node2D {
 
 	private void ApplyAction (MoveAction action) {
 		action.Apply (board);
-
 		foreach (var removed in action.Removals) {
 			if (views.TryGetValue (removed, out var view)) {
-				RemoveChild (view);
-				view.QueueFree ();
-				views.Remove (removed);
+				RemoveChild (view); view.QueueFree (); views.Remove (removed);
 			}
 		}
-
 		foreach (var (piece, newPos) in action.Movements) {
 			if (!views.TryGetValue (piece, out var view)) {
 				view = new PieceView ();
@@ -230,27 +319,267 @@ public partial class ChessEngine : Node2D {
 		}
 	}
 
+	// ====================== NETWORK MESSAGE HANDLING ======================
+
+	private void OnNetworkMessage (int peerId, NetMessage msg) {
+		switch (msg.Type) {
+			case NetMessageType.Move:
+				HandleRemoteMove (msg.Payload);
+				break;
+			case NetMessageType.Resign:
+				EndGame ($"Opponent resigned. {localColor} wins!", GameStatus.Resigned);
+				break;
+			case NetMessageType.DrawOffer:
+				ShowDrawOfferDialog ();
+				break;
+			case NetMessageType.DrawAccept:
+				EndGame ("Draw by agreement.", GameStatus.DrawAgreed);
+				break;
+			case NetMessageType.DrawDecline:
+				drawOfferPending = false;
+				if (drawButton != null) { drawButton.Disabled = false; drawButton.Text = "Offer Draw"; }
+				AddChatSystem ("Draw offer declined.");
+				break;
+			case NetMessageType.ClockSync:
+				HandleClockSync (msg.Payload);
+				break;
+			case NetMessageType.Chat:
+				HandleChatReceived (msg.Payload);
+				break;
+		}
+	}
+
+	private void HandleRemoteMove (string payloadJson) {
+		var payload = JsonSerializer.Deserialize<MovePayload> (payloadJson,
+			new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+		if (payload == null) return;
+
+		var from = new Position (payload.FromX, payload.FromY);
+		var to = new Position (payload.ToX, payload.ToY);
+		var piece = board.GetPiece (from);
+		if (piece == null) { GD.PrintErr ("Network desync: no piece at " + from); return; }
+
+		var action = FindMoveAction (piece, from, to, payload.PromotionChoice);
+		if (action == null) { GD.PrintErr ("Network desync: no legal move " + from + "→" + to); return; }
+
+		isRemoteMove = true;
+		ExecuteMove (action);
+		isRemoteMove = false;
+	}
+
+	private void OnPeerDisconnected (int peerId) {
+		if (!gameOver) {
+			EndGame ("Opponent disconnected. You win!", GameStatus.Resigned);
+		}
+	}
+
+	// ====================== CLOCK ======================
+
+	private void BuildClockUI (CanvasLayer canvasLayer) {
+		// Opponent clock (top).
+		var oppLabel = new Label { Position = new Vector2 (20, 40) };
+		oppLabel.AddThemeFontSizeOverride ("font_size", 18);
+		canvasLayer.AddChild (oppLabel);
+
+		// Local clock (bottom — or top if local is white and opponent is black).
+		var localLabel = new Label { Position = new Vector2 (20, 65) };
+		localLabel.AddThemeFontSizeOverride ("font_size", 18);
+		canvasLayer.AddChild (localLabel);
+
+		if (!isNetworkGame || localColor == PieceColor.White) {
+			whiteClockLabel = localLabel;
+			blackClockLabel = oppLabel;
+		} else {
+			whiteClockLabel = oppLabel;
+			blackClockLabel = localLabel;
+		}
+	}
+
+	private void UpdateClockDisplay () {
+		if (whiteClockLabel != null)
+			whiteClockLabel.Text = $"W: {ChessClock.FormatTime (clock.WhiteTimeRemaining)}";
+		if (blackClockLabel != null) {
+			blackClockLabel.Text = $"B: {ChessClock.FormatTime (clock.BlackTimeRemaining)}";
+		}
+		// Red color when under 10 seconds.
+		SetClockColor (whiteClockLabel, clock.WhiteTimeRemaining);
+		SetClockColor (blackClockLabel, clock.BlackTimeRemaining);
+	}
+
+	private static void SetClockColor (Label label, double time) {
+		if (label == null) return;
+		label.AddThemeColorOverride ("font_color", time < 10 ? new Color (1, 0.3f, 0.3f) : Colors.White);
+	}
+
+	private void SendClockSync () {
+		if (network == null || clock == null) return;
+		var payload = new ClockSyncPayload {
+			WhiteTime = clock.WhiteTimeRemaining,
+			BlackTime = clock.BlackTimeRemaining,
+			ActiveSide = clock.ActiveSide.ToString (),
+		};
+		network.Send (new NetMessage {
+			Type = NetMessageType.ClockSync,
+			Payload = JsonSerializer.Serialize (payload),
+		});
+	}
+
+	private void HandleClockSync (string payloadJson) {
+		if (clock == null) return;
+		var payload = JsonSerializer.Deserialize<ClockSyncPayload> (payloadJson,
+			new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+		if (payload == null) return;
+		var active = payload.ActiveSide == "White" ? PieceColor.White : PieceColor.Black;
+		clock.ForceState (payload.WhiteTime, payload.BlackTime, active);
+	}
+
+	private void OnClockFlag (PieceColor flaggedSide) {
+		string winner = Rules.Opponent (flaggedSide).ToString ();
+		EndGame ($"{flaggedSide} ran out of time. {winner} wins!", GameStatus.FlagFall);
+
+		if (isNetworkGame && config.Mode == GameConfig.GameMode.NetworkHost) {
+			network?.Send (new NetMessage { Type = NetMessageType.Resign,
+				Payload = $"FlagFall:{flaggedSide}" });
+		}
+	}
+
+	// ====================== RESIGN / DRAW ======================
+
+	private void BuildNetworkUI (CanvasLayer canvasLayer) {
+		float y = 370;
+
+		resignButton = new Button { Text = "Resign", Position = new Vector2 (1078, y) };
+		resignButton.Pressed += OnResignPressed;
+		canvasLayer.AddChild (resignButton);
+
+		drawButton = new Button { Text = "Offer Draw", Position = new Vector2 (1078, y + 35) };
+		drawButton.Pressed += OnDrawOfferPressed;
+		canvasLayer.AddChild (drawButton);
+
+		// Chat panel below.
+		BuildChatUI (canvasLayer, y + 80);
+	}
+
+	private void OnResignPressed () {
+		if (gameOver) return;
+		network?.Send (new NetMessage { Type = NetMessageType.Resign, Payload = "" });
+		EndGame ($"You resigned. {Rules.Opponent (localColor)} wins.", GameStatus.Resigned);
+	}
+
+	private void OnDrawOfferPressed () {
+		if (gameOver || drawOfferPending) return;
+		drawOfferPending = true;
+		drawButton.Disabled = true;
+		drawButton.Text = "Draw offered...";
+		network?.Send (new NetMessage { Type = NetMessageType.DrawOffer, Payload = "" });
+	}
+
+	private void ShowDrawOfferDialog () {
+		AddChatSystem ("Opponent offers a draw.");
+		// Simple accept/decline via temporary buttons.
+		var acceptBtn = new Button { Text = "Accept Draw" };
+		var declineBtn = new Button { Text = "Decline" };
+		var row = new HBoxContainer ();
+		row.AddChild (acceptBtn);
+		row.AddChild (declineBtn);
+		chatContainer.AddChild (row);
+
+		acceptBtn.Pressed += () => {
+			network?.Send (new NetMessage { Type = NetMessageType.DrawAccept, Payload = "" });
+			EndGame ("Draw by agreement.", GameStatus.DrawAgreed);
+			row.QueueFree ();
+		};
+		declineBtn.Pressed += () => {
+			network?.Send (new NetMessage { Type = NetMessageType.DrawDecline, Payload = "" });
+			AddChatSystem ("Draw declined.");
+			row.QueueFree ();
+		};
+	}
+
+	private void EndGame (string message, GameStatus status) {
+		gameOver = true;
+		statusLabel.Text = message;
+		clock?.Stop ();
+	}
+
+	// ====================== CHAT ======================
+
+	private void BuildChatUI (CanvasLayer canvasLayer, float y) {
+		chatContainer = new VBoxContainer {
+			Position = new Vector2 (1078, y),
+			CustomMinimumSize = new Vector2 (200, 200),
+		};
+		canvasLayer.AddChild (chatContainer);
+
+		var chatLabel = new Label { Text = "Chat" };
+		chatLabel.AddThemeFontSizeOverride ("font_size", 14);
+		chatContainer.AddChild (chatLabel);
+
+		var scrollBox = new ScrollContainer { CustomMinimumSize = new Vector2 (200, 130) };
+		chatHistory = new RichTextLabel {
+			BbcodeEnabled = true, FitContent = true,
+			CustomMinimumSize = new Vector2 (190, 0),
+			ScrollFollowing = true,
+		};
+		chatHistory.AddThemeFontSizeOverride ("normal_font_size", 12);
+		scrollBox.AddChild (chatHistory);
+		chatContainer.AddChild (scrollBox);
+
+		var inputRow = new HBoxContainer ();
+		chatInput = new LineEdit {
+			PlaceholderText = "Type...",
+			CustomMinimumSize = new Vector2 (150, 0),
+		};
+		chatInput.TextSubmitted += OnChatSubmit;
+		inputRow.AddChild (chatInput);
+		var sendBtn = new Button { Text = "Send" };
+		sendBtn.Pressed += () => OnChatSubmit (chatInput.Text);
+		inputRow.AddChild (sendBtn);
+		chatContainer.AddChild (inputRow);
+	}
+
+	private void OnChatSubmit (string text) {
+		if (string.IsNullOrWhiteSpace (text)) return;
+		chatInput.Text = "";
+		var sender = localColor == PieceColor.White ? "White" : "Black";
+		AddChatMessage (sender, text);
+		network?.Send (new NetMessage {
+			Type = NetMessageType.Chat,
+			Payload = JsonSerializer.Serialize (new ChatPayload { Sender = sender, Text = text }),
+		});
+	}
+
+	private void HandleChatReceived (string payloadJson) {
+		var payload = JsonSerializer.Deserialize<ChatPayload> (payloadJson,
+			new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+		if (payload != null) AddChatMessage (payload.Sender, payload.Text);
+	}
+
+	private void AddChatMessage (string sender, string text) {
+		chatHistory?.AppendText ($"[b]{sender}:[/b] {text}\n");
+	}
+
+	private void AddChatSystem (string text) {
+		chatHistory?.AppendText ($"[i]{text}[/i]\n");
+	}
+
 	// ====================== HIGHLIGHTS ======================
 
 	private void ShowHighlights (Position from) {
 		ClearHighlights ();
 		if (!showLegalMoves) return;
-
 		var piece = board.GetPiece (from);
 		if (piece == null) return;
 
-		// Selected square highlight.
 		AddHighlightRect (from, new Color (0.95f, 0.85f, 0.25f, 0.35f));
-
-		// Legal destination highlights.
 		foreach (var primitive in piece.Moves) {
 			foreach (var action in Enumerable.ToList (primitive.GenerateMoves (board, from))) {
 				if (!Rules.IsLegal (board, action, piece.Color)) continue;
 				bool isCapture = action is CaptureMove || action is EnPassantCaptureAction
 								 || (action is PromotionAction pa && pa.Captured != null);
 				var color = isCapture
-					? new Color (0.85f, 0.25f, 0.25f, 0.35f)   // red tint for captures
-					: new Color (0.25f, 0.80f, 0.30f, 0.35f);  // green tint for quiet moves
+					? new Color (0.85f, 0.25f, 0.25f, 0.35f)
+					: new Color (0.25f, 0.80f, 0.30f, 0.35f);
 				AddHighlightRect (action.To, color);
 			}
 		}
@@ -261,18 +590,14 @@ public partial class ChessEngine : Node2D {
 		var rect = new ColorRect {
 			Size = new Vector2 (SquareSize, SquareSize),
 			Position = new Vector2 (screenCenter.X - PieceOffset, screenCenter.Y - PieceOffset),
-			Color = color,
-			ZIndex = 1,
+			Color = color, ZIndex = 1,
 		};
 		AddChild (rect);
 		highlightNodes.Add (rect);
 	}
 
 	private void ClearHighlights () {
-		foreach (var node in highlightNodes) {
-			RemoveChild (node);
-			node.QueueFree ();
-		}
+		foreach (var node in highlightNodes) { RemoveChild (node); node.QueueFree (); }
 		highlightNodes.Clear ();
 	}
 
@@ -280,38 +605,25 @@ public partial class ChessEngine : Node2D {
 
 	private void ShowPromotionDialog (Position from, Position to, PieceData pawn, PieceData captured) {
 		awaitingPromotion = true;
-		pendingPromotionFrom = from;
-		pendingPromotionTo = to;
-		pendingPromotionPawn = pawn;
-		pendingPromotionCaptured = captured;
+		pendingPromotionFrom = from; pendingPromotionTo = to;
+		pendingPromotionPawn = pawn; pendingPromotionCaptured = captured;
 
 		ClearPromotionDialog ();
 		promotionContainer = new Node2D { ZIndex = 10 };
 		AddChild (promotionContainer);
 		promotionSpritePositions.Clear ();
 
-		// Stack the four piece sprites vertically from the promotion square,
-		// going inward (white promotes upward on screen, black downward).
-		int screenDir = whiteAtBottom ? 0 : 0; // always stack downward in screen coords
 		var baseScreen = BoardToScreen (to.X, to.Y);
-
 		for (int i = 0; i < promotionOptions.Length; i++) {
 			var id = promotionOptions[i];
-
-			// Background square.
+			var spriteCenter = new Vector2 (baseScreen.X, baseScreen.Y + i * SquareSize);
 			var bg = new ColorRect {
 				Size = new Vector2 (SquareSize, SquareSize),
 				Color = i == 0 ? new Color (0.3f, 0.7f, 0.3f, 0.9f)
 						: new Color (0.25f, 0.25f, 0.25f, 0.9f),
+				Position = new Vector2 (spriteCenter.X - PieceOffset, spriteCenter.Y - PieceOffset),
 			};
-			var spriteCenter = new Vector2 (
-				baseScreen.X,
-				baseScreen.Y + i * SquareSize
-			);
-			bg.Position = new Vector2 (spriteCenter.X - PieceOffset, spriteCenter.Y - PieceOffset);
 			promotionContainer.AddChild (bg);
-
-			// Piece sprite.
 			var sprite = new Sprite2D {
 				Texture = ResourceLoader.Load<Texture2D> (
 					$"res://Assets/Pieces/ChessPieces/{pawn.Color}{id}.png"),
@@ -329,7 +641,6 @@ public partial class ChessEngine : Node2D {
 			var center = promotionSpritePositions[i];
 			if (Math.Abs (mousePos.X - center.X) <= PieceOffset &&
 				Math.Abs (mousePos.Y - center.Y) <= PieceOffset) {
-				// User chose this promotion.
 				var action = new PromotionAction (
 					pendingPromotionFrom, pendingPromotionTo,
 					pendingPromotionPawn, pendingPromotionCaptured,
@@ -340,7 +651,6 @@ public partial class ChessEngine : Node2D {
 				return;
 			}
 		}
-		// Clicked elsewhere → cancel.
 		ClearPromotionDialog ();
 		awaitingPromotion = false;
 		Deselect ();
@@ -348,8 +658,7 @@ public partial class ChessEngine : Node2D {
 
 	private void ClearPromotionDialog () {
 		if (promotionContainer != null) {
-			RemoveChild (promotionContainer);
-			promotionContainer.QueueFree ();
+			RemoveChild (promotionContainer); promotionContainer.QueueFree ();
 			promotionContainer = null;
 		}
 		promotionSpritePositions.Clear ();
@@ -366,87 +675,55 @@ public partial class ChessEngine : Node2D {
 			GameStatus.Check => $"{side} to move (in check)",
 			_ => $"{side} to move",
 		};
-
-		if (status == GameStatus.Checkmate || status == GameStatus.Stalemate) {
+		if (status == GameStatus.Checkmate || status == GameStatus.Stalemate)
 			gameOver = true;
-		}
 	}
 
 	// ====================== MOVE NOTATION ======================
 
 	private void RecordNotation (MoveAction action) {
 		string note = ActionToNotation (action);
-
-		// White's move starts a new numbered line.
 		if (board.SideToMove == PieceColor.Black) {
-			// The side just switched, so the move was by White.
 			moveHistory.Add ($"{moveNumber}. {note}");
 		} else {
-			// Black's move — append to the current line.
-			if (moveHistory.Count > 0) {
-				moveHistory[^1] += $"  {note}";
-			} else {
-				moveHistory.Add ($"1... {note}");
-			}
+			if (moveHistory.Count > 0) moveHistory[^1] += $"  {note}";
+			else moveHistory.Add ($"1... {note}");
 			moveNumber++;
 		}
-
 		RefreshNotationLabel ();
 	}
 
 	private string ActionToNotation (MoveAction action) {
-		if (action is CastleAction ca) {
+		if (action is CastleAction ca)
 			return ca.To.X > ca.From.X ? "O-O" : "O-O-O";
-		}
 
-		string piece = "";
-		string capture = "";
-		string dest = SquareToAlg (action.To);
-		string promo = "";
-
+		string piece = "", capture = "", dest = SquareToAlg (action.To), promo = "";
 		switch (action) {
 			case PromotionAction pa:
-				if (pa.Captured != null) {
-					piece = FileChar (pa.From.X).ToString ();
-					capture = "x";
-				}
+				if (pa.Captured != null) { piece = FileChar (pa.From.X).ToString (); capture = "x"; }
 				promo = "=" + PieceNotationChar (pa.PromotedToId);
 				break;
 			case EnPassantCaptureAction ep:
-				piece = FileChar (ep.From.X).ToString ();
-				capture = "x";
-				break;
+				piece = FileChar (ep.From.X).ToString (); capture = "x"; break;
 			case CaptureMove cm:
 				piece = PieceNotationChar (cm.Mover.Id);
 				if (cm.Mover.Id == "Pawn") piece = FileChar (cm.From.X).ToString ();
-				capture = "x";
-				break;
+				capture = "x"; break;
 			case SimpleMove sm:
-				piece = PieceNotationChar (sm.Mover.Id);
-				break;
-			case DoublePawnPushAction:
-				piece = "";
-				break;
+				piece = PieceNotationChar (sm.Mover.Id); break;
+			case DoublePawnPushAction: break;
 		}
-
-		// Post-move status (board already reflects the new position).
 		var status = Rules.Status (board);
 		string suffix = status == GameStatus.Checkmate ? "#"
-					  : status == GameStatus.Check ? "+"
-					  : "";
-
+					  : status == GameStatus.Check ? "+" : "";
 		return piece + capture + dest + promo + suffix;
 	}
 
 	private static string SquareToAlg (Position p) => $"{FileChar (p.X)}{p.Y + 1}";
 	private static char FileChar (int x) => (char) ('a' + x);
 	private static string PieceNotationChar (string id) => id switch {
-		"Knight" => "N",
-		"Bishop" => "B",
-		"Rook" => "R",
-		"Queen" => "Q",
-		"King" => "K",
-		_ => "",
+		"Knight" => "N", "Bishop" => "B", "Rook" => "R",
+		"Queen" => "Q", "King" => "K", _ => "",
 	};
 
 	private void RefreshNotationLabel () {
@@ -487,13 +764,10 @@ public partial class ChessEngine : Node2D {
 
 	public void FlipBoard () {
 		whiteAtBottom = !whiteAtBottom;
-		foreach (var (piece, view) in views) {
+		foreach (var (piece, view) in views)
 			view.Position = BoardToScreen (piece.Position.X, piece.Position.Y);
-		}
 		ClearHighlights ();
-		if (selectedPiecePosition.HasValue) {
-			ShowHighlights (selectedPiecePosition.Value);
-		}
+		if (selectedPiecePosition.HasValue) ShowHighlights (selectedPiecePosition.Value);
 	}
 
 	public PieceColor GetCurrentPlayer () => board.SideToMove;
