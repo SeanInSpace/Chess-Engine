@@ -233,8 +233,8 @@ public partial class Lobby : Control {
 				if (isExiting || !IsInsideTree ()) return;
 				await ToSignal (GetTree ().CreateTimer (0.1), "timeout");
 				if (isExiting || !IsInsideTree ()) return;
-				if (steam.LobbyId.IsValid () && steam.LobbyId.m_SteamID != 0) {
-					config.LobbyCode = LobbyCode.EncodeSteam (steam.LobbyId.m_SteamID);
+				if (steam.LobbyIdRaw != 0) {
+					config.LobbyCode = LobbyCode.EncodeSteam (steam.LobbyIdRaw);
 					ShowLobbyCode ();
 					statusLabel.Text = "Waiting for opponent...";
 					return;

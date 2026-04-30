@@ -1,190 +1,200 @@
 using System;
 using System.Runtime.InteropServices;
 using Godot;
-using Steamworks;
 
-// Steam Networking Sockets + Steam Lobbies transport. Handles NAT traversal
-// automatically via Valve's relay network — no port forwarding needed.
-// Lobby codes are prefixed with "S-".
+// Steam Networking Sockets + Lobbies transport using direct P/Invoke to
+// SDK 1.64's flat API (via SteamNative.cs). Zero third-party dependencies.
 //
-// Flow:
-//   Host: CreateLobby → get lobby ID → encode as S-code → listen for P2P
-//   Client: decode S-code → JoinLobby → read host SteamID → ConnectP2P
-//
-// Requires SteamManager.Initialized == true. If Steam isn't running, the
-// lobby UI should disable this transport and show ENet-only.
+// Subscribes to SteamManager's manual-dispatch callback events to handle
+// lobby creation/join and connection status changes asynchronously.
 public class SteamTransport : ITransport {
 	private bool isHost;
 	private bool isConnected;
 	private bool isShutDown;
-	private CSteamID lobbyId;
-	private HSteamNetConnection connection = HSteamNetConnection.Invalid;
-	private HSteamListenSocket listenSocket = HSteamListenSocket.Invalid;
 
-	// Callbacks — created once per instance, disposed on Shutdown.
-	private Callback<LobbyCreated_t> lobbyCreatedCb;
-	private Callback<LobbyEnter_t> lobbyEnteredCb;
-	private Callback<SteamNetConnectionStatusChangedCallback_t> connectionStatusCb;
+	private ulong lobbyId;
+	private uint connection; // HSteamNetConnection (0 = invalid)
+	private uint listenSocket; // HSteamListenSocket (0 = invalid)
+	private ulong pendingCallResult; // SteamAPICall_t for lobby create/join
 
 	public bool IsHost => isHost;
 	public bool IsConnected => isConnected;
+	public ulong LobbyIdRaw => lobbyId;
 
 	public event Action<int> PeerConnected;
 	public event Action<int> PeerDisconnected;
 	public event Action<int, byte[]> DataReceived;
 
-	// Expose the lobby ID so the lobby UI can generate a code.
-	public CSteamID LobbyId => lobbyId;
-
-	private static bool IsSteamReady () {
-		return SteamManager.Instance?.Initialized ?? false;
-	}
-
 	public void HostGame (int port) {
-		if (!IsSteamReady ()) {
+		var sm = SteamManager.Instance;
+		if (sm == null || !sm.Initialized) {
 			GD.PrintErr ("SteamTransport: Steam not initialized");
 			return;
 		}
 
 		isHost = true;
 		isShutDown = false;
+		sm.OnCallback += OnSteamCallback;
 
-		// Register all callbacks once up-front.
-		DisposeCallbacks ();
-		lobbyCreatedCb = Callback<LobbyCreated_t>.Create (OnLobbyCreated);
-		connectionStatusCb = Callback<SteamNetConnectionStatusChangedCallback_t>.Create (OnConnectionStatusChanged);
-
-		// Create a private lobby (invite/code-only, max 2 players).
-		SteamMatchmaking.CreateLobby (ELobbyType.k_ELobbyTypePrivate, 2);
+		// Create a private lobby (type 0 = private, max 2 members).
+		pendingCallResult = SteamNative.ISteamMatchmaking_CreateLobby (
+			sm.Matchmaking, SteamNative.k_ELobbyTypePrivate, 2);
 		GD.Print ("SteamTransport: creating lobby...");
 	}
 
 	public void JoinGame (string address, int port) {
-		// `address` is the raw lobby code; `port` is ignored for Steam.
-		if (!IsSteamReady ()) {
+		var sm = SteamManager.Instance;
+		if (sm == null || !sm.Initialized) {
 			GD.PrintErr ("SteamTransport: Steam not initialized");
 			return;
 		}
 
 		isHost = false;
 		isShutDown = false;
+		sm.OnCallback += OnSteamCallback;
 
-		// Decode lobby ID from the code.
 		ulong id = LobbyCode.DecodeSteam (address);
-		lobbyId = new CSteamID (id);
-
-		DisposeCallbacks ();
-		lobbyEnteredCb = Callback<LobbyEnter_t>.Create (OnLobbyEntered);
-		connectionStatusCb = Callback<SteamNetConnectionStatusChangedCallback_t>.Create (OnConnectionStatusChanged);
-
-		SteamMatchmaking.JoinLobby (lobbyId);
+		pendingCallResult = SteamNative.ISteamMatchmaking_JoinLobby (sm.Matchmaking, id);
 		GD.Print ($"SteamTransport: joining lobby {id}...");
 	}
 
 	public void Shutdown () {
 		isShutDown = true;
+		var sm = SteamManager.Instance;
 
-		if (connection != HSteamNetConnection.Invalid) {
-			SteamNetworkingSockets.CloseConnection (connection, 0, "shutdown", false);
-			connection = HSteamNetConnection.Invalid;
+		if (connection != 0 && sm?.NetworkingSockets != IntPtr.Zero) {
+			SteamNative.ISteamNetworkingSockets_CloseConnection (
+				sm.NetworkingSockets, connection, 0, "shutdown", false);
+			connection = 0;
 		}
-		if (listenSocket != HSteamListenSocket.Invalid) {
-			SteamNetworkingSockets.CloseListenSocket (listenSocket);
-			listenSocket = HSteamListenSocket.Invalid;
+		if (listenSocket != 0 && sm?.NetworkingSockets != IntPtr.Zero) {
+			SteamNative.ISteamNetworkingSockets_CloseListenSocket (
+				sm.NetworkingSockets, listenSocket);
+			listenSocket = 0;
 		}
-		if (lobbyId.IsValid ()) {
-			SteamMatchmaking.LeaveLobby (lobbyId);
-			lobbyId = CSteamID.Nil;
+		if (lobbyId != 0 && sm?.Matchmaking != IntPtr.Zero) {
+			SteamNative.ISteamMatchmaking_LeaveLobby (sm.Matchmaking, lobbyId);
+			lobbyId = 0;
 		}
 
-		DisposeCallbacks ();
+		if (sm != null) sm.OnCallback -= OnSteamCallback;
 		isConnected = false;
 		GD.Print ("SteamTransport: shut down");
 	}
 
 	public void SendReliable (byte[] data) {
-		if (!isConnected || connection == HSteamNetConnection.Invalid) return;
-		SendRaw (data, Constants.k_nSteamNetworkingSend_Reliable);
+		if (!isConnected || connection == 0) return;
+		SendRaw (data, SteamNative.k_nSteamNetworkingSend_Reliable);
 	}
 
 	public void SendUnreliable (byte[] data) {
-		if (!isConnected || connection == HSteamNetConnection.Invalid) return;
-		SendRaw (data, Constants.k_nSteamNetworkingSend_Unreliable);
+		if (!isConnected || connection == 0) return;
+		SendRaw (data, SteamNative.k_nSteamNetworkingSend_Unreliable);
 	}
 
 	public void Poll () {
-		if (connection == HSteamNetConnection.Invalid) return;
+		if (connection == 0) return;
 		ReceiveMessages ();
 	}
 
-	// ====================== INTERNALS ======================
+	// ====================== SEND / RECEIVE ======================
 
-	private void SendRaw (byte[] data, int sendFlags) {
-		// SendMessageToConnection copies data synchronously in Steamworks.NET,
-		// so pinning for the duration of the call is sufficient.
+	private void SendRaw (byte[] data, int flags) {
+		var sm = SteamManager.Instance;
+		if (sm == null) return;
 		var pinned = GCHandle.Alloc (data, GCHandleType.Pinned);
 		try {
-			SteamNetworkingSockets.SendMessageToConnection (
-				connection, pinned.AddrOfPinnedObject (), (uint) data.Length,
-				sendFlags, out _);
+			SteamNative.ISteamNetworkingSockets_SendMessageToConnection (
+				sm.NetworkingSockets, connection,
+				pinned.AddrOfPinnedObject (), (uint) data.Length,
+				flags, out _);
 		} finally {
 			pinned.Free ();
 		}
 	}
 
 	private void ReceiveMessages () {
-		var msgs = new IntPtr[16];
-		int count = SteamNetworkingSockets.ReceiveMessagesOnConnection (connection, msgs, 16);
+		var sm = SteamManager.Instance;
+		if (sm == null) return;
+
+		var ptrs = new IntPtr[16];
+		int count = SteamNative.ISteamNetworkingSockets_ReceiveMessagesOnConnection (
+			sm.NetworkingSockets, connection, ptrs, 16);
+
 		for (int i = 0; i < count; i++) {
-			var steamMsg = SteamNetworkingMessage_t.FromIntPtr (msgs[i]);
-			var data = new byte[steamMsg.m_cbSize];
-			Marshal.Copy (steamMsg.m_pData, data, 0, steamMsg.m_cbSize);
-			SteamNetworkingMessage_t.Release (msgs[i]);
-			DataReceived?.Invoke (0, data);
+			if (ptrs[i] == IntPtr.Zero) continue;
+			// Read header (pData + cbSize are the first two fields).
+			var header = Marshal.PtrToStructure<SteamNative.SteamNetworkingMessage_Header> (ptrs[i]);
+			if (header.m_cbSize > 0 && header.m_pData != IntPtr.Zero) {
+				var bytes = new byte[header.m_cbSize];
+				Marshal.Copy (header.m_pData, bytes, 0, header.m_cbSize);
+				DataReceived?.Invoke (0, bytes);
+			}
+			SteamNative.SteamNetworkingMessage_Release (ptrs[i]);
 		}
 	}
 
-	private void DisposeCallbacks () {
-		if (lobbyCreatedCb != null) { lobbyCreatedCb.Dispose (); lobbyCreatedCb = null; }
-		if (lobbyEnteredCb != null) { lobbyEnteredCb.Dispose (); lobbyEnteredCb = null; }
-		if (connectionStatusCb != null) { connectionStatusCb.Dispose (); connectionStatusCb = null; }
-	}
+	// ====================== CALLBACK DISPATCH ======================
 
-	// ====================== CALLBACKS ======================
-
-	private void OnLobbyCreated (LobbyCreated_t result) {
+	private void OnSteamCallback (int iCallback, IntPtr data, int size) {
 		if (isShutDown) return;
 
-		if (result.m_eResult != EResult.k_EResultOK) {
-			GD.PrintErr ($"SteamTransport: lobby creation failed ({result.m_eResult})");
+		switch (iCallback) {
+			case SteamNative.k_iCallback_LobbyCreated:
+				OnLobbyCreated (data);
+				break;
+			case SteamNative.k_iCallback_LobbyEnter:
+				OnLobbyEntered (data);
+				break;
+			case SteamNative.k_iCallback_SteamNetConnectionStatusChanged:
+				OnConnectionStatusChanged (data);
+				break;
+		}
+	}
+
+	private void OnLobbyCreated (IntPtr data) {
+		if (!isHost) return;
+		var cb = Marshal.PtrToStructure<SteamNative.LobbyCreated_t> (data);
+		if (cb.m_eResult != 1) { // k_EResultOK = 1
+			GD.PrintErr ($"SteamTransport: lobby creation failed (result {cb.m_eResult})");
 			return;
 		}
-		lobbyId = new CSteamID (result.m_ulSteamIDLobby);
 
-		// Store our Steam ID in the lobby metadata so the client can find us.
-		SteamMatchmaking.SetLobbyData (lobbyId, "host_steam_id",
-			SteamUser.GetSteamID ().m_SteamID.ToString ());
-		SteamMatchmaking.SetLobbyData (lobbyId, "game", "ChessEngine");
+		lobbyId = cb.m_ulSteamIDLobby;
+		var sm = SteamManager.Instance;
+
+		// Set lobby to private and store host info.
+		SteamNative.ISteamMatchmaking_SetLobbyType (
+			sm.Matchmaking, lobbyId, SteamNative.k_ELobbyTypePrivate);
+		SteamNative.ISteamMatchmaking_SetLobbyData (
+			sm.Matchmaking, lobbyId, "host_steam_id", sm.SteamId.ToString ());
+		SteamNative.ISteamMatchmaking_SetLobbyData (
+			sm.Matchmaking, lobbyId, "game", "ChessEngine");
 
 		// Start listening for P2P connections.
-		listenSocket = SteamNetworkingSockets.CreateListenSocketP2P (0, 0, null);
+		listenSocket = SteamNative.ISteamNetworkingSockets_CreateListenSocketP2P (
+			sm.NetworkingSockets, 0, 0, IntPtr.Zero);
 
-		var code = LobbyCode.EncodeSteam (lobbyId.m_SteamID);
-		GD.Print ($"SteamTransport: lobby created. Listen socket ready. Code: {code}");
+		var code = LobbyCode.EncodeSteam (lobbyId);
+		GD.Print ($"SteamTransport: lobby created. Code: {code}");
 	}
 
-	private void OnLobbyEntered (LobbyEnter_t result) {
-		if (isShutDown) return;
-
-		if (result.m_EChatRoomEnterResponse != (uint) EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess) {
-			GD.PrintErr ("SteamTransport: failed to enter lobby");
+	private void OnLobbyEntered (IntPtr data) {
+		if (isHost) return;
+		var cb = Marshal.PtrToStructure<SteamNative.LobbyEnter_t> (data);
+		if (cb.m_EChatRoomEnterResponse != 1) { // k_EChatRoomEnterResponseSuccess = 1
+			GD.PrintErr ($"SteamTransport: failed to enter lobby (response {cb.m_EChatRoomEnterResponse})");
 			PeerDisconnected?.Invoke (0);
 			return;
 		}
-		lobbyId = new CSteamID (result.m_ulSteamIDLobby);
 
-		// Read host's Steam ID from lobby data.
-		var hostIdStr = SteamMatchmaking.GetLobbyData (lobbyId, "host_steam_id");
+		lobbyId = cb.m_ulSteamIDLobby;
+		var sm = SteamManager.Instance;
+
+		// Read host's Steam ID.
+		var hostIdPtr = SteamNative.ISteamMatchmaking_GetLobbyData (
+			sm.Matchmaking, lobbyId, "host_steam_id");
+		var hostIdStr = hostIdPtr != IntPtr.Zero ? Marshal.PtrToStringUTF8 (hostIdPtr) : null;
 		if (!ulong.TryParse (hostIdStr, out var hostIdNum)) {
 			GD.PrintErr ("SteamTransport: couldn't read host Steam ID from lobby");
 			PeerDisconnected?.Invoke (0);
@@ -192,22 +202,24 @@ public class SteamTransport : ITransport {
 		}
 
 		// Connect P2P to the host.
-		var hostIdentity = new SteamNetworkingIdentity ();
-		hostIdentity.SetSteamID (new CSteamID (hostIdNum));
-		connection = SteamNetworkingSockets.ConnectP2P (ref hostIdentity, 0, 0, null);
+		var identity = SteamNative.MakeSteamIDIdentity (hostIdNum);
+		connection = SteamNative.ISteamNetworkingSockets_ConnectP2P (
+			sm.NetworkingSockets, ref identity, 0, 0, IntPtr.Zero);
 		GD.Print ($"SteamTransport: connecting P2P to host {hostIdNum}...");
 	}
 
-	private void OnConnectionStatusChanged (SteamNetConnectionStatusChangedCallback_t info) {
-		if (isShutDown) return;
+	private void OnConnectionStatusChanged (IntPtr data) {
+		var cb = Marshal.PtrToStructure<SteamNative.SteamNetConnectionStatusChangedCallback_t> (data);
+		int state = cb.m_info.m_eState;
+		var sm = SteamManager.Instance;
 
-		switch (info.m_info.m_eState) {
-			case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connecting:
-				if (isHost && listenSocket != HSteamListenSocket.Invalid) {
-					// Accept incoming connection on the host side.
-					var acceptResult = SteamNetworkingSockets.AcceptConnection (info.m_hConn);
-					if (acceptResult == EResult.k_EResultOK) {
-						connection = info.m_hConn;
+		switch (state) {
+			case SteamNative.k_ESteamNetworkingConnectionState_Connecting:
+				if (isHost && listenSocket != 0) {
+					int acceptResult = SteamNative.ISteamNetworkingSockets_AcceptConnection (
+						sm.NetworkingSockets, cb.m_hConn);
+					if (acceptResult == 1) { // k_EResultOK
+						connection = cb.m_hConn;
 						GD.Print ("SteamTransport: accepted incoming P2P connection");
 					} else {
 						GD.PrintErr ($"SteamTransport: AcceptConnection failed ({acceptResult})");
@@ -215,19 +227,22 @@ public class SteamTransport : ITransport {
 				}
 				break;
 
-			case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_Connected:
+			case SteamNative.k_ESteamNetworkingConnectionState_Connected:
+				connection = cb.m_hConn;
 				isConnected = true;
-				connection = info.m_hConn;
 				GD.Print ("SteamTransport: P2P connected");
 				PeerConnected?.Invoke (isHost ? 2 : 1);
 				break;
 
-			case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ClosedByPeer:
-			case ESteamNetworkingConnectionState.k_ESteamNetworkingConnectionState_ProblemDetectedLocally:
+			case SteamNative.k_ESteamNetworkingConnectionState_ClosedByPeer:
+			case SteamNative.k_ESteamNetworkingConnectionState_ProblemDetectedLocally:
 				isConnected = false;
-				GD.Print ($"SteamTransport: connection lost ({info.m_info.m_eState})");
-				SteamNetworkingSockets.CloseConnection (info.m_hConn, 0, null, false);
-				if (info.m_hConn == connection) connection = HSteamNetConnection.Invalid;
+				GD.Print ($"SteamTransport: connection lost (state {state})");
+				if (sm?.NetworkingSockets != IntPtr.Zero) {
+					SteamNative.ISteamNetworkingSockets_CloseConnection (
+						sm.NetworkingSockets, cb.m_hConn, 0, null, false);
+				}
+				if (cb.m_hConn == connection) connection = 0;
 				PeerDisconnected?.Invoke (isHost ? 2 : 1);
 				break;
 		}
