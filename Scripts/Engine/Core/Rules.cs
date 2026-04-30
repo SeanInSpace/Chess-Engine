@@ -1,27 +1,22 @@
 using System.Collections.Generic;
 using System.Linq;
 
-// Pure-logic rules layer. All methods take a BoardState and return derived
-// information without mutating it (apart from temporary Apply/Undo in
-// IsLegal, which is fully reversed before returning).
+// Pure-logic rules layer. Delegates to the active IVariantRules at four
+// decision points: candidate filtering, legality, extra moves, and status.
 //
-// Why a static class instead of methods on BoardState: BoardState is a data
-// structure; Rules are interpretation. Keeping them separate means a future
-// variant could swap Rules implementations without subclassing BoardState.
-//
-// All royal-piece queries are tag-driven (`"royal"`), so the moment a piece
-// JSON declares that tag, check / checkmate detection includes it.
+// StandardRules (the default) returns null from every method, causing every
+// code path to fall through to existing standard-chess logic. The 16 perft
+// tests never set a variant, so they exercise the unmodified path.
 public static class Rules {
+
+	// The active variant. Set by ChessEngine._Ready from GameConfig.
+	// Null means standard chess (all delegation calls use ?. and fall through).
+	public static IVariantRules Variant { get; set; }
 
 	public static PieceColor Opponent (PieceColor color) =>
 		color == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
-	// True iff at least one of `attacker`'s pieces threatens `square`.
-	// Note: defended friendly squares count as "attacked" by their defender,
-	// which matters for "can the king capture this attacker" queries.
 	public static bool IsSquareAttackedBy (BoardState board, Position square, PieceColor attacker) {
-		// Materialize so we don't enumerate against a mutating board if the
-		// caller wraps this in a try/Apply/Undo loop later.
 		var pieces = board.AllPieces ().Where (p => p.Color == attacker).ToList ();
 		foreach (var piece in pieces) {
 			foreach (var primitive in piece.Moves) {
@@ -33,10 +28,9 @@ public static class Rules {
 		return false;
 	}
 
-	// True iff any piece tagged "royal" of `side` is currently attacked by
-	// the opponent. A side with zero royal pieces is never in check (variant-
-	// friendly: capture-the-flag chess just has no royals).
 	public static bool IsInCheck (BoardState board, PieceColor side) {
+		if (Variant != null && !Variant.CheckDetectionEnabled) return false;
+
 		var enemy = Opponent (side);
 		foreach (var piece in board.AllPieces ()) {
 			if (piece.Color != side) continue;
@@ -46,18 +40,24 @@ public static class Rules {
 		return false;
 	}
 
-	// Tries `action` on the board, asks whether `side`'s royal is in check
-	// after, then undoes. action.Apply / Undo are perfectly reversible so
-	// the board ends in the original state.
-	public static bool IsLegal (BoardState board, MoveAction action, PieceColor side) {
+	// Standard self-check test: apply, check own royal, undo.
+	private static bool IsInSelfCheck (BoardState board, MoveAction action, PieceColor side) {
 		action.Apply (board);
+		Variant?.OnMoveApplied (board, action, side);
 		bool selfCheck = IsInCheck (board, side);
+		Variant?.OnMoveUndoing (board, action, side);
 		action.Undo (board);
-		return !selfCheck;
+		return selfCheck;
 	}
 
-	// Every action `side` *could* make ignoring self-check. Useful for
-	// performance / debugging; production callers want GenerateLegalMoves.
+	public static bool IsLegal (BoardState board, MoveAction action, PieceColor side) {
+		var variantLegal = Variant?.IsLegal (board, action, side);
+		if (variantLegal.HasValue) return variantLegal.Value;
+
+		// Standard: not legal if it leaves own royal in check.
+		return !IsInSelfCheck (board, action, side);
+	}
+
 	public static IEnumerable<MoveAction> GenerateCandidateMoves (BoardState board, PieceColor side) {
 		var pieces = board.AllPieces ().Where (p => p.Color == side).ToList ();
 		foreach (var piece in pieces) {
@@ -69,22 +69,28 @@ public static class Rules {
 		}
 	}
 
-	// All legal moves for `side` — candidate moves filtered by IsLegal so
-	// no result leaves the moving side's royal in check. This is the core
-	// of checkmate detection (Status returns Checkmate when this is empty
-	// and IsInCheck is true).
 	public static IEnumerable<MoveAction> GenerateLegalMoves (BoardState board, PieceColor side) {
-		// Materialise candidates first because IsLegal mutates the board
-		// during Apply/Undo, which would invalidate a lazy enumerator.
 		var candidates = GenerateCandidateMoves (board, side).ToList ();
-		foreach (var action in candidates) {
+
+		var filtered = Variant?.FilterCandidates (board, side, candidates);
+		var source = filtered != null ? filtered.ToList () : candidates;
+
+		foreach (var action in source) {
 			if (IsLegal (board, action, side)) yield return action;
+		}
+
+		if (Variant != null) {
+			foreach (var extra in Variant.ExtraMoves (board, side)) {
+				if (IsLegal (board, extra, side)) yield return extra;
+			}
 		}
 	}
 
-	// High-level status of the side to move. Phase 6 will extend this with
-	// 50-move rule, threefold repetition, and insufficient material draws.
 	public static GameStatus Status (BoardState board) {
+		var variantStatus = Variant?.CheckStatus (board);
+		if (variantStatus.HasValue) return variantStatus.Value;
+
+		// Standard checkmate/stalemate.
 		var side = board.SideToMove;
 		bool inCheck = IsInCheck (board, side);
 		bool hasMoves = GenerateLegalMoves (board, side).Any ();

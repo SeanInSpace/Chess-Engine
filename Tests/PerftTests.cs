@@ -3,13 +3,12 @@ using Xunit;
 
 namespace ChessEngine.Tests;
 
-// Perft (PERFormance Test) counts leaf nodes at a given depth in the legal
-// move tree. Known-correct values for standard positions are compared
-// against our move generator to catch bugs.
-
+// Rules.Variant is static — tests sharing it must run sequentially.
+[Collection ("Sequential")]
 public class PerftTests {
 	public PerftTests () {
 		TestHelper.RegisterStandardPieces ();
+		Rules.Variant = null; // ensure standard chess for these tests
 	}
 
 	// ---- Starting position (no special rules at depth ≤ 4) ----

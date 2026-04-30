@@ -12,6 +12,14 @@ public class BoardState {
 	// the MoveAction base class). Valid for exactly one ply.
 	public Position? EnPassantTarget { get; set; }
 
+	// Variant-specific state bag. Each variant reads/writes its own keys
+	// (e.g., "CheckCount_White", "Reserve_Black", "DuckPosition").
+	// Standard chess never touches this — zero cost when unused.
+	public Dictionary<string, object> Extensions { get; } = new ();
+
+	// Incremented after Black's move. Used by Chaos Chess to time drawback triggers.
+	public int FullMoveCount { get; set; } = 1;
+
 	private readonly PieceData[,] grid;
 
 	public BoardState (int width = 8, int height = 8) {

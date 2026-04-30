@@ -10,7 +10,7 @@ using Godot;
 public partial class GameConfig : Node {
 
 	// --- game mode ---
-	public enum GameMode { LocalHuman, NetworkHost, NetworkClient }
+	public enum GameMode { LocalHuman, LocalAI, NetworkHost, NetworkClient }
 	public GameMode Mode { get; set; } = GameMode.LocalHuman;
 
 	// --- transport ---
@@ -37,6 +37,20 @@ public partial class GameConfig : Node {
 
 	// --- custom piece sync (host → client) ---
 	public List<string> CustomPieceJsons { get; set; } = new ();
+
+	// --- settings (persist across games, not reset) ---
+	public bool ShowLegalMoves { get; set; } = true;
+	public Color LightSquareColor { get; set; } = new Color (0.95f, 0.84f, 0.67f);
+	public Color DarkSquareColor { get; set; } = new Color (0.58f, 0.48f, 0.37f);
+	public bool AutoFlipBoard { get; set; } = false;
+
+	// --- variant ---
+	public string Variant { get; set; } = "Standard";
+	public int ChaosInterval { get; set; } = 5;
+	public int ChaosTimerLength { get; set; } = 7;
+
+	// --- AI ---
+	public int AiDifficulty { get; set; } = 0; // 0 = random, higher = future
 
 	// --- network manager (persists across scene changes) ---
 	public NetworkManager Network { get; set; }

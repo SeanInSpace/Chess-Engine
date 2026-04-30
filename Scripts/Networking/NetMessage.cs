@@ -56,6 +56,9 @@ public class LobbyConfigPayload {
 	public int BaseTimeSeconds { get; set; }
 	public int IncrementSeconds { get; set; }
 	public string Fen { get; set; }
+	public string Variant { get; set; }          // variant ID string
+	public int ChaosInterval { get; set; }
+	public int ChaosTimerLength { get; set; }
 }
 
 public class MovePayload {

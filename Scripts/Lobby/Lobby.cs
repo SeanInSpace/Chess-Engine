@@ -19,6 +19,7 @@ public partial class Lobby : Control {
 	private HBoxContainer customTimeRow;
 	private SpinBox baseTimeField;
 	private SpinBox incrementField;
+	private OptionButton variantDropdown;
 	private Button hostButton;
 	private Label lobbyCodeLabel;
 	private Button copyCodeButton;
@@ -135,6 +136,16 @@ public partial class Lobby : Control {
 		customTimeRow.AddChild (incrementField);
 		root.AddChild (customTimeRow);
 
+		// Variant
+		var variantRow = new HBoxContainer ();
+		variantRow.AddChild (MakeLabel ("Variant:"));
+		variantDropdown = new OptionButton { CustomMinimumSize = new Vector2 (200, 0) };
+		var variantNames = new[] { "Standard", "Horde", "KingOfTheHill", "ThreeCheck",
+			"Antichess", "RacingKings", "Atomic", "Crazyhouse", "DuckChess", "ChaosChess" };
+		for (int i = 0; i < variantNames.Length; i++) variantDropdown.AddItem (variantNames[i], i);
+		variantRow.AddChild (variantDropdown);
+		root.AddChild (variantRow);
+
 		// Host button
 		hostButton = new Button { Text = "Host Game", CustomMinimumSize = new Vector2 (200, 40) };
 		hostButton.Pressed += OnHostPressed;
@@ -182,6 +193,11 @@ public partial class Lobby : Control {
 	private void OnHostPressed () {
 		ApplyTimeControl ();
 		ApplyColorChoice ();
+
+		// Set variant from dropdown.
+		var variantNames = new[] { "Standard", "Horde", "KingOfTheHill", "ThreeCheck",
+			"Antichess", "RacingKings", "Atomic", "Crazyhouse", "DuckChess", "ChaosChess" };
+		config.Variant = variantNames[variantDropdown.Selected];
 
 		bool useSteam = transportDropdown.Selected == 0;
 		int port = (int) portField.Value;
@@ -265,6 +281,9 @@ public partial class Lobby : Control {
 			BaseTimeSeconds = config.BaseTimeSeconds,
 			IncrementSeconds = config.IncrementSeconds,
 			Fen = config.StartingFen,
+			Variant = config.Variant,
+			ChaosInterval = config.ChaosInterval,
+			ChaosTimerLength = config.ChaosTimerLength,
 		};
 		network.Send (new NetMessage {
 			Type = NetMessageType.LobbyConfig,
@@ -347,7 +366,10 @@ public partial class Lobby : Control {
 				config.BaseTimeSeconds = cfg.BaseTimeSeconds;
 				config.IncrementSeconds = cfg.IncrementSeconds;
 				config.StartingFen = cfg.Fen;
-				statusLabel.Text = $"You are {config.LocalColor}. Receiving pieces...";
+				config.Variant = cfg.Variant ?? "Standard";
+				config.ChaosInterval = cfg.ChaosInterval;
+				config.ChaosTimerLength = cfg.ChaosTimerLength;
+				statusLabel.Text = $"You are {config.LocalColor} ({config.Variant}). Receiving pieces...";
 				// Reset library for incoming pieces.
 				PieceLibrary.Reset ();
 				config.CustomPieceJsons.Clear ();

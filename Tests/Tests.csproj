@@ -22,5 +22,7 @@
     <Compile Include="../Scripts/Engine/Core/*.cs" />
     <Compile Include="../Scripts/Engine/IMove.cs" />
     <Compile Include="../Scripts/Engine/Moves/*.cs" />
+    <Compile Include="../Scripts/Engine/Variants/*.cs" />
+    <Compile Include="../Scripts/Engine/Drawbacks/*.cs" />
   </ItemGroup>
 </Project>

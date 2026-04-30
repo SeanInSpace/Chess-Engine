@@ -66,6 +66,19 @@ public partial class ChessEngine : Node2D {
 	private Button drawButton;
 	private bool drawOfferPending;
 
+	// --- AI ---
+	private bool isAIGame;
+	private PieceColor aiColor;
+	private readonly Random rng = new ();
+	private double aiMoveDelay;
+	private const double AiThinkTime = 0.4;
+
+	// --- variant phases ---
+	private bool awaitingSecondPhase;  // Duck Chess: waiting for duck placement
+	private bool awaitingDrawbackSelection; // Chaos Chess: waiting for drawback pick
+	private PieceColor secondPhaseSide; // who needs to do the second phase
+	private DrawbackSelectionPanel drawbackPanel;
+
 	// --- constants ---
 	private const int SquareSize = 34;
 	private const int PieceOffset = 17;
@@ -79,9 +92,17 @@ public partial class ChessEngine : Node2D {
 
 	public override void _Ready () {
 		config = GetNode<GameConfig> ("/root/GameConfig");
-		isNetworkGame = config.Mode != GameConfig.GameMode.LocalHuman;
+		isNetworkGame = config.Mode == GameConfig.GameMode.NetworkHost
+					 || config.Mode == GameConfig.GameMode.NetworkClient;
+		isAIGame = config.Mode == GameConfig.GameMode.LocalAI;
 		localColor = config.LocalColor;
+		aiColor = localColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
+		showLegalMoves = config.ShowLegalMoves;
 		if (isNetworkGame) startingFEN = config.StartingFen;
+
+		// Set up the variant rules.
+		Rules.Variant = VariantFactory.Create (config.Variant);
+		if (Rules.Variant.StartingFen != null) startingFEN = Rules.Variant.StartingFen;
 
 		AddChild (new ChessBoard ());
 		if (!PieceLibrary.IsInitialized) PieceLibrary.Initialize ();
@@ -94,7 +115,7 @@ public partial class ChessEngine : Node2D {
 
 		var highlightToggle = GetNode<CheckButton> ("Camera2D/CanvasLayer/GridContainer/CheckButton2");
 		highlightToggle.Text = "Hints";
-		highlightToggle.ButtonPressed = true;
+		highlightToggle.ButtonPressed = showLegalMoves;
 		highlightToggle.Toggled += pressed => showLegalMoves = pressed;
 
 		var canvasLayer = GetNode<CanvasLayer> ("Camera2D/CanvasLayer");
@@ -155,6 +176,16 @@ public partial class ChessEngine : Node2D {
 	}
 
 	public override void _Process (double delta) {
+		// AI move logic — blocked during second-phase and drawback selection.
+		if (isAIGame && !gameOver && !awaitingSecondPhase && !awaitingDrawbackSelection
+			&& board.SideToMove == aiColor) {
+			aiMoveDelay += delta;
+			if (aiMoveDelay >= AiThinkTime) {
+				aiMoveDelay = 0;
+				MakeAIMove ();
+			}
+		}
+
 		if (clock != null && !gameOver) {
 			clock.Update (delta);
 			UpdateClockDisplay ();
@@ -184,13 +215,23 @@ public partial class ChessEngine : Node2D {
 	private void HandleMouseClick () {
 		if (gameOver) return;
 
-		// Network: ignore input when it's the opponent's turn.
+		// Block input when it's not the local player's turn.
 		if (isNetworkGame && board.SideToMove != localColor) return;
+		if (isAIGame && board.SideToMove == aiColor) return;
 
 		if (awaitingPromotion) {
 			HandlePromotionClick ();
 			return;
 		}
+
+		// Duck Chess: waiting for duck placement click.
+		if (awaitingSecondPhase) {
+			HandleSecondPhaseClick ();
+			return;
+		}
+
+		// Chaos Chess: drawback selection is handled by the panel, not clicks.
+		if (awaitingDrawbackSelection) return;
 
 		Vector2I clicked = ScreenToBoard (GetGlobalMousePosition ());
 		if (!board.InBounds (clicked.X, clicked.Y)) return;
@@ -249,6 +290,33 @@ public partial class ChessEngine : Node2D {
 	private void ExecuteMove (MoveAction action) {
 		var sideJustMoved = board.SideToMove;
 		ApplyAction (action);
+		Rules.Variant?.OnMoveApplied (board, action, sideJustMoved);
+
+		// Check for second-phase turn (Duck Chess duck placement).
+		if (Rules.Variant != null && Rules.Variant.RequiresSecondPhase (board)
+			&& action is not DuckPlacementAction) {
+			// Don't switch side yet — the same player must place the duck.
+			secondPhaseSide = sideJustMoved;
+			awaitingSecondPhase = true;
+			ClearHighlights ();
+			selectedPiecePosition = null;
+			ShowSecondPhaseHighlights ();
+
+			// Send the normal move to remote, duck placement follows separately.
+			SendMoveToNetwork (action);
+
+			// AI handles second phase immediately.
+			if (isAIGame && sideJustMoved == aiColor) {
+				MakeAISecondPhase ();
+			}
+			return;
+		}
+
+		CompleteMove (action, sideJustMoved);
+	}
+
+	// Called after the normal move (and second phase if applicable) to finish the turn.
+	private void CompleteMove (MoveAction action, PieceColor sideJustMoved) {
 		board.SwitchSide ();
 
 		if (clock != null) {
@@ -263,19 +331,29 @@ public partial class ChessEngine : Node2D {
 		UpdateStatusLabel ();
 		ClearHighlights ();
 		selectedPiecePosition = null;
+		SendMoveToNetwork (action);
 
-		// Send move to remote player.
-		if (isNetworkGame && !isRemoteMove && network != null) {
-			var payload = new MovePayload {
-				FromX = action.From.X, FromY = action.From.Y,
-				ToX = action.To.X, ToY = action.To.Y,
-				PromotionChoice = (action is PromotionAction pa) ? pa.PromotedToId : null,
-			};
-			network.Send (new NetMessage {
-				Type = NetMessageType.Move,
-				Payload = JsonSerializer.Serialize (payload),
-			});
+		// Chaos Chess: check if drawback selection is due.
+		if (Rules.Variant is ChaosChessRules chaos && chaos.SelectionDue && !gameOver) {
+			awaitingDrawbackSelection = true;
+			ShowDrawbackSelection (chaos);
+			if (isAIGame && board.SideToMove == aiColor) {
+				MakeAIDrawbackSelection (chaos);
+			}
 		}
+	}
+
+	private void SendMoveToNetwork (MoveAction action) {
+		if (!isNetworkGame || isRemoteMove || network == null) return;
+		var payload = new MovePayload {
+			FromX = action.From.X, FromY = action.From.Y,
+			ToX = action.To.X, ToY = action.To.Y,
+			PromotionChoice = (action is PromotionAction pa) ? pa.PromotedToId : null,
+		};
+		network.Send (new NetMessage {
+			Type = NetMessageType.Move,
+			Payload = JsonSerializer.Serialize (payload),
+		});
 	}
 
 	private MoveAction FindMoveAction (PieceData piece, Position from, Position to,
@@ -317,6 +395,92 @@ public partial class ChessEngine : Node2D {
 			}
 			view.Position = BoardToScreen (newPos.X, newPos.Y);
 		}
+	}
+
+	// ====================== AI ======================
+
+	private void MakeAIMove () {
+		var legalMoves = Rules.GenerateLegalMoves (board, aiColor).ToList ();
+		if (legalMoves.Count == 0) return;
+		var chosen = legalMoves[rng.Next (legalMoves.Count)];
+		ExecuteMove (chosen);
+		// Second phase (duck) is handled inside ExecuteMove → MakeAISecondPhase.
+	}
+
+	private void MakeAISecondPhase () {
+		if (Rules.Variant is DuckChessRules duck) {
+			var placements = duck.GenerateDuckPlacements (board).ToList ();
+			if (placements.Count > 0) {
+				var chosen = placements[rng.Next (placements.Count)];
+				ApplyAction (chosen);
+				awaitingSecondPhase = false;
+				CompleteMove (chosen, secondPhaseSide);
+			}
+		}
+	}
+
+	private void MakeAIDrawbackSelection (ChaosChessRules chaos) {
+		var options = DrawbackRegistry.GetRandom (3, chaos.DefaultTimer, rng);
+		var picked = options[rng.Next (options.Count)];
+		chaos.ApplyDrawback (picked, board);
+		awaitingDrawbackSelection = false;
+	}
+
+	// ====================== SECOND PHASE (Duck Chess) ======================
+
+	private void HandleSecondPhaseClick () {
+		Vector2I clicked = ScreenToBoard (GetGlobalMousePosition ());
+		if (!board.InBounds (clicked.X, clicked.Y)) return;
+
+		var pos = new Position (clicked.X, clicked.Y);
+		if (board.GetPiece (pos) != null) return; // must be empty
+
+		if (Rules.Variant is DuckChessRules duck) {
+			var duckPos = board.Extensions.TryGetValue ("DuckPosition", out var v) ? (Position?) v : null;
+			if (duckPos.HasValue && pos == duckPos.Value) return; // can't stay in same spot
+
+			var placements = duck.GenerateDuckPlacements (board).ToList ();
+			var chosen = placements.FirstOrDefault (p => p.To == pos);
+			if (chosen == null) return;
+
+			ApplyAction (chosen);
+			awaitingSecondPhase = false;
+			ClearHighlights ();
+			CompleteMove (chosen, secondPhaseSide);
+		}
+	}
+
+	private void ShowSecondPhaseHighlights () {
+		ClearHighlights ();
+		if (Rules.Variant is DuckChessRules duck) {
+			foreach (var placement in duck.GenerateDuckPlacements (board)) {
+				AddHighlightRect (placement.To, new Color (0.9f, 0.7f, 0.1f, 0.3f)); // gold for duck
+			}
+		}
+	}
+
+	// ====================== DRAWBACK SELECTION (Chaos Chess) ======================
+
+	private void ShowDrawbackSelection (ChaosChessRules chaos) {
+		if (drawbackPanel != null) {
+			drawbackPanel.GetParent ()?.RemoveChild (drawbackPanel);
+			drawbackPanel.QueueFree ();
+		}
+
+		var options = DrawbackRegistry.GetRandom (3, chaos.DefaultTimer, rng);
+		drawbackPanel = new DrawbackSelectionPanel ();
+		drawbackPanel.Build (options);
+		drawbackPanel.DrawbackChosen += drawback => {
+			chaos.ApplyDrawback (drawback, board);
+			awaitingDrawbackSelection = false;
+			drawbackPanel.GetParent ()?.RemoveChild (drawbackPanel);
+			drawbackPanel.QueueFree ();
+			drawbackPanel = null;
+			UpdateStatusLabel ();
+		};
+
+		var canvasLayer = GetNode<CanvasLayer> ("Camera2D/CanvasLayer");
+		canvasLayer.AddChild (drawbackPanel);
 	}
 
 	// ====================== NETWORK MESSAGE HANDLING ======================
@@ -673,9 +837,14 @@ public partial class ChessEngine : Node2D {
 			GameStatus.Checkmate => $"Checkmate! {Rules.Opponent (side)} wins.",
 			GameStatus.Stalemate => "Stalemate — draw.",
 			GameStatus.Check => $"{side} to move (in check)",
+			GameStatus.KingOfTheHill => $"King of the Hill! {Rules.Opponent (side)} wins.",
+			GameStatus.ThreeCheckWin => $"Three checks! {Rules.Opponent (side)} wins.",
+			GameStatus.AllPiecesCaptured => $"All pieces captured! {Rules.Opponent (side)} wins.",
+			GameStatus.RacingKingsWin => $"Race won! {Rules.Opponent (side)} wins.",
+			GameStatus.AtomicKingExploded => $"King exploded! {Rules.Opponent (side)} wins.",
 			_ => $"{side} to move",
 		};
-		if (status == GameStatus.Checkmate || status == GameStatus.Stalemate)
+		if (status != GameStatus.Ongoing && status != GameStatus.Check)
 			gameOver = true;
 	}
 
