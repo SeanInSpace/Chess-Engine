@@ -12,6 +12,9 @@ public enum NetMessageType : byte {
 	PieceSyncDone  = 0x03,
 	ClientReady    = 0x04,
 	GameStart      = 0x05,
+	ReadyUp        = 0x06,
+	ReadyCancel    = 0x07,
+	LobbyChat      = 0x08,
 
 	// Game phase
 	Move           = 0x10,

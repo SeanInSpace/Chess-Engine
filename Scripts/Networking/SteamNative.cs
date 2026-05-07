@@ -48,6 +48,11 @@ public static class SteamNative {
 	[DllImport (Lib, EntryPoint = "SteamAPI_ISteamFriends_GetPersonaName")]
 	public static extern IntPtr ISteamFriends_GetPersonaName (IntPtr self);
 
+	// ====================== FRIENDS (OVERLAY) ======================
+
+	[DllImport (Lib, EntryPoint = "SteamAPI_ISteamFriends_ActivateGameOverlayInviteDialog")]
+	public static extern void ISteamFriends_ActivateGameOverlayInviteDialog (IntPtr self, ulong steamIdLobby);
+
 	// ====================== MATCHMAKING (LOBBIES) ======================
 
 	// Returns a SteamAPICall_t (ulong). The result arrives via callback

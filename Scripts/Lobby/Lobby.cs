@@ -4,15 +4,13 @@ using System.Linq;
 using System.Text.Json;
 using Godot;
 
-// Lobby scene: Host/Join UI with lobby-code exchange, transport selection,
-// color/time-control configuration, and the piece-library sync handshake.
-// Built entirely in code (matching the project's existing UI pattern).
 public partial class Lobby : Control {
 
 	private GameConfig config;
 
-	// --- host controls ---
+	// Scene references.
 	private OptionButton transportDropdown;
+	private HBoxContainer portRow;
 	private SpinBox portField;
 	private OptionButton colorDropdown;
 	private OptionButton timeDropdown;
@@ -21,100 +19,93 @@ public partial class Lobby : Control {
 	private SpinBox incrementField;
 	private OptionButton variantDropdown;
 	private Button hostButton;
-	private Label lobbyCodeLabel;
-	private Button copyCodeButton;
-
-	// --- join controls ---
+	private HBoxContainer codeRow;
+	private Label codeLabel;
+	private Button copyButton;
+	private Button inviteButton;
 	private LineEdit joinCodeField;
 	private Button joinButton;
-
-	// --- shared ---
 	private Label statusLabel;
+	private HBoxContainer readySection;
+	private Button readyButton;
+	private Label readyStatus;
+	private RichTextLabel chatHistory;
+	private LineEdit chatInput;
+	private Label eloLabel;
+
 	private NetworkManager network;
 	private bool handshakeComplete;
-	private bool isExiting; // cancellation flag for async polling
+	private bool isExiting;
 	private int pieceSyncCount;
+	private bool pieceSyncDone;
+
+	// Ready state.
+	private bool localReady;
+	private bool remoteReady;
+	private bool isHost;
+
+	private static readonly string[] VariantNames = {
+		"Standard", "Horde", "KingOfTheHill", "ThreeCheck",
+		"Antichess", "RacingKings", "Atomic", "Crazyhouse", "DuckChess", "ChaosChess",
+	};
 
 	public override void _Ready () {
 		config = GetNode<GameConfig> ("/root/GameConfig");
-		BuildUI ();
+		BindNodes ();
+		PopulateDropdowns ();
+		ConnectSignals ();
+
+		eloLabel.Text = $"Rating: {EloRating.DefaultRating} (unranked — no database)";
 	}
 
 	public override void _Process (double delta) {
 		network?.Poll ();
 	}
 
-	// ==================== UI BUILD ====================
+	public override void _ExitTree () {
+		isExiting = true;
+	}
 
-	private void BuildUI () {
-		var bg = new ColorRect {
-			Color = new Color (0.10f, 0.10f, 0.12f),
-			AnchorsPreset = (int) LayoutPreset.FullRect,
-		};
-		AddChild (bg);
+	// ==================== NODE BINDING ====================
 
-		var scroll = new ScrollContainer { AnchorsPreset = (int) LayoutPreset.FullRect };
-		scroll.OffsetLeft = 40; scroll.OffsetTop = 20;
-		scroll.OffsetRight = -40; scroll.OffsetBottom = -20;
-		AddChild (scroll);
+	private void BindNodes () {
+		transportDropdown = GetNode<OptionButton> ("%TransportDropdown");
+		portRow = GetNode<HBoxContainer> ("%PortRow");
+		portField = GetNode<SpinBox> ("%PortField");
+		colorDropdown = GetNode<OptionButton> ("%ColorDropdown");
+		timeDropdown = GetNode<OptionButton> ("%TimeDropdown");
+		customTimeRow = GetNode<HBoxContainer> ("%CustomTimeRow");
+		baseTimeField = GetNode<SpinBox> ("%BaseTimeField");
+		incrementField = GetNode<SpinBox> ("%IncrementField");
+		variantDropdown = GetNode<OptionButton> ("%VariantDropdown");
+		hostButton = GetNode<Button> ("%HostButton");
+		codeRow = GetNode<HBoxContainer> ("%CodeRow");
+		codeLabel = GetNode<Label> ("%CodeLabel");
+		copyButton = GetNode<Button> ("%CopyButton");
+		inviteButton = GetNode<Button> ("%InviteButton");
+		joinCodeField = GetNode<LineEdit> ("%JoinCodeField");
+		joinButton = GetNode<Button> ("%JoinButton");
+		statusLabel = GetNode<Label> ("%StatusLabel");
+		readySection = GetNode<HBoxContainer> ("%ReadySection");
+		readyButton = GetNode<Button> ("%ReadyButton");
+		readyStatus = GetNode<Label> ("%ReadyStatus");
+		chatHistory = GetNode<RichTextLabel> ("%ChatHistory");
+		chatInput = GetNode<LineEdit> ("%ChatInput");
+		eloLabel = GetNode<Label> ("%EloLabel");
+	}
 
-		var root = new VBoxContainer { CustomMinimumSize = new Vector2 (700, 0) };
-		root.AddThemeConstantOverride ("separation", 10);
-		scroll.AddChild (root);
-
-		// --- header ---
-		var header = new HBoxContainer ();
-		var title = new Label { Text = "Online Lobby" };
-		title.AddThemeFontSizeOverride ("font_size", 28);
-		header.AddChild (title);
-		header.AddChild (HSpacer ());
-		var backBtn = new Button { Text = "Back to Menu" };
-		backBtn.Pressed += () => {
-			network?.Shutdown ();
-			config.Reset ();
-			GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
-		};
-		header.AddChild (backBtn);
-		root.AddChild (header);
-		root.AddChild (new HSeparator ());
-
-		// === HOST SECTION ===
-		root.AddChild (SectionLabel ("Host a Game"));
-
-		// Transport
-		var transportRow = new HBoxContainer ();
-		transportRow.AddChild (MakeLabel ("Transport:"));
-		transportDropdown = new OptionButton { CustomMinimumSize = new Vector2 (200, 0) };
+	private void PopulateDropdowns () {
 		bool steamOk = SteamManager.Instance?.Initialized ?? false;
 		transportDropdown.AddItem ("Steam" + (steamOk ? "" : " (unavailable)"), 0);
 		transportDropdown.AddItem ("Direct Connect (ENet)", 1);
 		transportDropdown.Selected = steamOk ? 0 : 1;
 		transportDropdown.SetItemDisabled (0, !steamOk);
-		transportRow.AddChild (transportDropdown);
-		root.AddChild (transportRow);
 
-		// Port (ENet only)
-		var portRow = new HBoxContainer ();
-		portRow.AddChild (MakeLabel ("Port:"));
-		portField = new SpinBox { MinValue = 1024, MaxValue = 65535, Value = 9050, CustomMinimumSize = new Vector2 (120, 0) };
-		portRow.AddChild (portField);
-		root.AddChild (portRow);
-
-		// Color
-		var colorRow = new HBoxContainer ();
-		colorRow.AddChild (MakeLabel ("Your Color:"));
-		colorDropdown = new OptionButton { CustomMinimumSize = new Vector2 (160, 0) };
 		colorDropdown.AddItem ("White", 0);
 		colorDropdown.AddItem ("Black", 1);
 		colorDropdown.AddItem ("Random", 2);
 		colorDropdown.Selected = 0;
-		colorRow.AddChild (colorDropdown);
-		root.AddChild (colorRow);
 
-		// Time control
-		var timeRow = new HBoxContainer ();
-		timeRow.AddChild (MakeLabel ("Time Control:"));
-		timeDropdown = new OptionButton { CustomMinimumSize = new Vector2 (200, 0) };
 		timeDropdown.AddItem ("None", 0);
 		timeDropdown.AddItem ("Bullet 1+0", 1);
 		timeDropdown.AddItem ("Blitz 3+2", 2);
@@ -122,82 +113,39 @@ public partial class Lobby : Control {
 		timeDropdown.AddItem ("Rapid 10+5", 4);
 		timeDropdown.AddItem ("Classical 30+0", 5);
 		timeDropdown.AddItem ("Custom", 6);
-		timeDropdown.Selected = 3; // Blitz 5+3 default
-		timeDropdown.ItemSelected += _ => customTimeRow.Visible = timeDropdown.Selected == 6;
-		timeRow.AddChild (timeDropdown);
-		root.AddChild (timeRow);
+		timeDropdown.Selected = 3;
 
-		customTimeRow = new HBoxContainer { Visible = false };
-		customTimeRow.AddChild (MakeLabel ("  Base (s):"));
-		baseTimeField = new SpinBox { MinValue = 10, MaxValue = 3600, Value = 300, CustomMinimumSize = new Vector2 (100, 0) };
-		customTimeRow.AddChild (baseTimeField);
-		customTimeRow.AddChild (MakeLabel ("  Inc (s):"));
-		incrementField = new SpinBox { MinValue = 0, MaxValue = 60, Value = 3, CustomMinimumSize = new Vector2 (80, 0) };
-		customTimeRow.AddChild (incrementField);
-		root.AddChild (customTimeRow);
+		for (int i = 0; i < VariantNames.Length; i++)
+			variantDropdown.AddItem (VariantNames[i], i);
+	}
 
-		// Variant
-		var variantRow = new HBoxContainer ();
-		variantRow.AddChild (MakeLabel ("Variant:"));
-		variantDropdown = new OptionButton { CustomMinimumSize = new Vector2 (200, 0) };
-		var variantNames = new[] { "Standard", "Horde", "KingOfTheHill", "ThreeCheck",
-			"Antichess", "RacingKings", "Atomic", "Crazyhouse", "DuckChess", "ChaosChess" };
-		for (int i = 0; i < variantNames.Length; i++) variantDropdown.AddItem (variantNames[i], i);
-		variantRow.AddChild (variantDropdown);
-		root.AddChild (variantRow);
-
-		// Host button
-		hostButton = new Button { Text = "Host Game", CustomMinimumSize = new Vector2 (200, 40) };
-		hostButton.Pressed += OnHostPressed;
-		root.AddChild (hostButton);
-
-		// Lobby code display
-		var codeRow = new HBoxContainer { Visible = false };
-		lobbyCodeLabel = new Label { Text = "" };
-		lobbyCodeLabel.AddThemeFontSizeOverride ("font_size", 22);
-		lobbyCodeLabel.AddThemeColorOverride ("font_color", new Color (0.3f, 1f, 0.4f));
-		codeRow.AddChild (lobbyCodeLabel);
-		codeRow.AddChild (HSpacer ());
-		copyCodeButton = new Button { Text = "Copy" };
-		copyCodeButton.Pressed += () => DisplayServer.ClipboardSet (config.LobbyCode);
-		codeRow.AddChild (copyCodeButton);
-		root.AddChild (codeRow);
-
-		root.AddChild (new HSeparator ());
-
-		// === JOIN SECTION ===
-		root.AddChild (SectionLabel ("Join a Game"));
-
-		var joinRow = new HBoxContainer ();
-		joinRow.AddChild (MakeLabel ("Lobby Code:"));
-		joinCodeField = new LineEdit {
-			PlaceholderText = "e.g. S-1A2B3C or E-XYZ123",
-			CustomMinimumSize = new Vector2 (260, 0),
+	private void ConnectSignals () {
+		GetNode<Button> ("%BackButton").Pressed += () => {
+			network?.Shutdown ();
+			config.Reset ();
+			GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
 		};
-		joinRow.AddChild (joinCodeField);
-		joinButton = new Button { Text = "Join Game", CustomMinimumSize = new Vector2 (120, 0) };
+
+		hostButton.Pressed += OnHostPressed;
 		joinButton.Pressed += OnJoinPressed;
-		joinRow.AddChild (joinButton);
-		root.AddChild (joinRow);
+		copyButton.Pressed += () => DisplayServer.ClipboardSet (config.LobbyCode);
+		inviteButton.Pressed += OnSteamInvite;
+		readyButton.Pressed += OnReadyToggle;
 
-		root.AddChild (new HSeparator ());
+		timeDropdown.ItemSelected += _ => customTimeRow.Visible = timeDropdown.Selected == 6;
+		transportDropdown.ItemSelected += _ => portRow.Visible = transportDropdown.Selected == 1;
 
-		// Status
-		statusLabel = new Label { Text = "" };
-		statusLabel.AddThemeColorOverride ("font_color", new Color (0.8f, 0.8f, 0.3f));
-		root.AddChild (statusLabel);
+		GetNode<Button> ("%ChatSendButton").Pressed += () => SendChat (chatInput.Text);
+		chatInput.TextSubmitted += SendChat;
 	}
 
 	// ==================== HOST ====================
 
 	private void OnHostPressed () {
+		isHost = true;
 		ApplyTimeControl ();
 		ApplyColorChoice ();
-
-		// Set variant from dropdown.
-		var variantNames = new[] { "Standard", "Horde", "KingOfTheHill", "ThreeCheck",
-			"Antichess", "RacingKings", "Atomic", "Crazyhouse", "DuckChess", "ChaosChess" };
-		config.Variant = variantNames[variantDropdown.Selected];
+		config.Variant = VariantNames[variantDropdown.Selected];
 
 		bool useSteam = transportDropdown.Selected == 0;
 		int port = (int) portField.Value;
@@ -207,17 +155,12 @@ public partial class Lobby : Control {
 			var steam = new SteamTransport ();
 			steam.HostGame (port);
 			transport = steam;
-			// The lobby code is generated asynchronously after the Steam lobby
-			// is created. We poll for it in _Process via a callback.
 			statusLabel.Text = "Creating Steam lobby...";
 		} else {
 			var enet = new ENetTransport (GetTree ());
 			enet.HostGame (port);
 			transport = enet;
-
-			// For ENet, we need the public IP. Use the local IP as fallback.
-			string ip = GetLocalIp ();
-			config.LobbyCode = LobbyCode.EncodeENet (ip, port);
+			config.LobbyCode = LobbyCode.EncodeENet (GetLocalIp (), port);
 			ShowLobbyCode ();
 			statusLabel.Text = $"Hosting on port {port}. Waiting for opponent...";
 		}
@@ -229,22 +172,21 @@ public partial class Lobby : Control {
 		config.Network = network;
 
 		transport.PeerConnected += OnPeerConnected_Host;
-		transport.PeerDisconnected += _ => statusLabel.Text = "Opponent disconnected.";
-		network.MessageReceived += OnMessageReceived_Host;
+		transport.PeerDisconnected += _ => {
+			statusLabel.Text = "Opponent disconnected.";
+			HideReadySection ();
+		};
+		network.MessageReceived += OnMessage_Host;
 
 		hostButton.Disabled = true;
 		joinButton.Disabled = true;
 
-		// For Steam, poll for lobby creation callback to get the code.
-		if (useSteam) {
-			PollForSteamLobbyCode ();
-		}
+		if (useSteam) PollForSteamLobbyCode ();
 	}
 
 	private async void PollForSteamLobbyCode () {
 		try {
 			if (network?.Transport is not SteamTransport steam) return;
-			// Wait up to 5 seconds for lobby creation.
 			for (int i = 0; i < 50; i++) {
 				if (isExiting || !IsInsideTree ()) return;
 				await ToSignal (GetTree ().CreateTimer (0.1), "timeout");
@@ -262,21 +204,26 @@ public partial class Lobby : Control {
 		}
 	}
 
-	public override void _ExitTree () {
-		isExiting = true;
+	private void ShowLobbyCode () {
+		codeLabel.Text = $"Code: {config.LobbyCode}";
+		codeRow.Visible = true;
+		inviteButton.Visible = config.Transport == GameConfig.TransportKind.Steam;
 	}
 
-	private void ShowLobbyCode () {
-		lobbyCodeLabel.Text = $"Code: {config.LobbyCode}";
-		lobbyCodeLabel.GetParent<HBoxContainer> ().Visible = true;
+	private void OnSteamInvite () {
+		if (network?.Transport is SteamTransport steam && steam.LobbyIdRaw != 0) {
+			var mgr = SteamManager.Instance;
+			if (mgr?.Friends != IntPtr.Zero)
+				SteamNative.ISteamFriends_ActivateGameOverlayInviteDialog (mgr.Friends, steam.LobbyIdRaw);
+		}
 	}
 
 	private void OnPeerConnected_Host (int peerId) {
 		statusLabel.Text = "Opponent connected! Syncing...";
+		AddChatSystem ("Opponent joined the lobby.");
 
-		// 1. Send lobby config
 		var lobbyConfig = new LobbyConfigPayload {
-			AssignedColor = (config.LocalColor == PieceColor.White ? "Black" : "White"),
+			AssignedColor = config.LocalColor == PieceColor.White ? "Black" : "White",
 			TimePreset = config.TimePreset.ToString (),
 			BaseTimeSeconds = config.BaseTimeSeconds,
 			IncrementSeconds = config.IncrementSeconds,
@@ -290,23 +237,35 @@ public partial class Lobby : Control {
 			Payload = JsonSerializer.Serialize (lobbyConfig),
 		});
 
-		// 2. Sync piece library
 		if (!PieceLibrary.IsInitialized) PieceLibrary.Initialize ();
 		foreach (var def in PieceLibrary.AllDefinitions) {
 			var json = JsonSerializer.Serialize (def, new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
 			network.Send (new NetMessage { Type = NetMessageType.PieceSync, Payload = json });
 		}
 		network.Send (new NetMessage { Type = NetMessageType.PieceSyncDone, Payload = "" });
-
-		statusLabel.Text = "Pieces synced. Waiting for client ready...";
 	}
 
-	private void OnMessageReceived_Host (int peerId, NetMessage msg) {
-		if (msg.Type == NetMessageType.ClientReady && !handshakeComplete) {
-			handshakeComplete = true;
-			network.Send (new NetMessage { Type = NetMessageType.GameStart, Payload = "" });
-			statusLabel.Text = "Starting game!";
-			CallDeferred (nameof (TransitionToGame));
+	private void OnMessage_Host (int peerId, NetMessage msg) {
+		switch (msg.Type) {
+			case NetMessageType.ClientReady:
+				pieceSyncDone = true;
+				statusLabel.Text = "Sync complete. Both players ready up to start.";
+				ShowReadySection ();
+				break;
+			case NetMessageType.ReadyUp:
+				remoteReady = true;
+				UpdateReadyDisplay ();
+				TryStartGame ();
+				break;
+			case NetMessageType.ReadyCancel:
+				remoteReady = false;
+				UpdateReadyDisplay ();
+				break;
+			case NetMessageType.LobbyChat:
+				var chat = JsonSerializer.Deserialize<ChatPayload> (msg.Payload,
+					new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+				if (chat != null) AddChatMessage (chat.Sender, chat.Text);
+				break;
 		}
 	}
 
@@ -319,14 +278,16 @@ public partial class Lobby : Control {
 			return;
 		}
 
+		isHost = false;
 		ITransport transport;
+
 		if (LobbyCode.IsSteamCode (code)) {
 			if (!(SteamManager.Instance?.Initialized ?? false)) {
-				statusLabel.Text = "Steam is not available. Use an E- code for Direct Connect.";
+				statusLabel.Text = "Steam not available. Use an E- code.";
 				return;
 			}
 			var steam = new SteamTransport ();
-			steam.JoinGame (code, 0); // port unused for Steam
+			steam.JoinGame (code, 0);
 			transport = steam;
 			config.Transport = GameConfig.TransportKind.Steam;
 			statusLabel.Text = "Joining Steam lobby...";
@@ -338,7 +299,7 @@ public partial class Lobby : Control {
 			config.Transport = GameConfig.TransportKind.ENet;
 			statusLabel.Text = $"Connecting to {ip}:{port}...";
 		} else {
-			statusLabel.Text = "Invalid code. Codes start with S- (Steam) or E- (Direct).";
+			statusLabel.Text = "Invalid code format (S- for Steam, E- for ENet).";
 			return;
 		}
 
@@ -347,15 +308,18 @@ public partial class Lobby : Control {
 		network = new NetworkManager (transport);
 		config.Network = network;
 
-		transport.PeerConnected += _ => statusLabel.Text = "Connected! Waiting for game config...";
-		transport.PeerDisconnected += _ => statusLabel.Text = "Connection lost.";
-		network.MessageReceived += OnMessageReceived_Client;
+		transport.PeerConnected += _ => statusLabel.Text = "Connected! Receiving config...";
+		transport.PeerDisconnected += _ => {
+			statusLabel.Text = "Connection lost.";
+			HideReadySection ();
+		};
+		network.MessageReceived += OnMessage_Client;
 
 		hostButton.Disabled = true;
 		joinButton.Disabled = true;
 	}
 
-	private void OnMessageReceived_Client (int peerId, NetMessage msg) {
+	private void OnMessage_Client (int peerId, NetMessage msg) {
 		switch (msg.Type) {
 			case NetMessageType.LobbyConfig:
 				var cfg = JsonSerializer.Deserialize<LobbyConfigPayload> (msg.Payload,
@@ -370,10 +334,10 @@ public partial class Lobby : Control {
 				config.ChaosInterval = cfg.ChaosInterval;
 				config.ChaosTimerLength = cfg.ChaosTimerLength;
 				statusLabel.Text = $"You are {config.LocalColor} ({config.Variant}). Receiving pieces...";
-				// Reset library for incoming pieces.
 				PieceLibrary.Reset ();
 				config.CustomPieceJsons.Clear ();
 				pieceSyncCount = 0;
+				AddChatSystem ("Joined the lobby.");
 				break;
 
 			case NetMessageType.PieceSync:
@@ -383,8 +347,20 @@ public partial class Lobby : Control {
 				break;
 
 			case NetMessageType.PieceSyncDone:
-				statusLabel.Text = $"Received {pieceSyncCount} piece definitions. Ready!";
+				statusLabel.Text = $"Received {pieceSyncCount} pieces. Ready up to start!";
 				network.Send (new NetMessage { Type = NetMessageType.ClientReady, Payload = "" });
+				pieceSyncDone = true;
+				ShowReadySection ();
+				break;
+
+			case NetMessageType.ReadyUp:
+				remoteReady = true;
+				UpdateReadyDisplay ();
+				break;
+
+			case NetMessageType.ReadyCancel:
+				remoteReady = false;
+				UpdateReadyDisplay ();
 				break;
 
 			case NetMessageType.GameStart:
@@ -394,7 +370,77 @@ public partial class Lobby : Control {
 					CallDeferred (nameof (TransitionToGame));
 				}
 				break;
+
+			case NetMessageType.LobbyChat:
+				var chat = JsonSerializer.Deserialize<ChatPayload> (msg.Payload,
+					new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+				if (chat != null) AddChatMessage (chat.Sender, chat.Text);
+				break;
 		}
+	}
+
+	// ==================== READY ====================
+
+	private void ShowReadySection () {
+		readySection.Visible = true;
+		localReady = false;
+		remoteReady = false;
+		readyButton.Text = "Ready";
+		UpdateReadyDisplay ();
+	}
+
+	private void HideReadySection () {
+		readySection.Visible = false;
+		localReady = false;
+		remoteReady = false;
+	}
+
+	private void OnReadyToggle () {
+		localReady = !localReady;
+		readyButton.Text = localReady ? "Cancel Ready" : "Ready";
+		network?.Send (new NetMessage {
+			Type = localReady ? NetMessageType.ReadyUp : NetMessageType.ReadyCancel,
+			Payload = "",
+		});
+		UpdateReadyDisplay ();
+		TryStartGame ();
+	}
+
+	private void UpdateReadyDisplay () {
+		string local = localReady ? "[color=green]You: Ready[/color]" : "You: Not Ready";
+		string remote = remoteReady ? "[color=green]Opponent: Ready[/color]" : "Opponent: Not Ready";
+		readyStatus.Text = $"{(localReady ? "You: Ready" : "You: Not Ready")}  |  {(remoteReady ? "Opponent: Ready" : "Opponent: Not Ready")}";
+	}
+
+	private void TryStartGame () {
+		if (!localReady || !remoteReady || handshakeComplete) return;
+		if (isHost) {
+			handshakeComplete = true;
+			network.Send (new NetMessage { Type = NetMessageType.GameStart, Payload = "" });
+			statusLabel.Text = "Starting game!";
+			CallDeferred (nameof (TransitionToGame));
+		}
+	}
+
+	// ==================== CHAT ====================
+
+	private void SendChat (string text) {
+		if (string.IsNullOrWhiteSpace (text) || network == null) return;
+		chatInput.Text = "";
+		string sender = isHost ? "Host" : "Client";
+		AddChatMessage (sender, text);
+		network.Send (new NetMessage {
+			Type = NetMessageType.LobbyChat,
+			Payload = JsonSerializer.Serialize (new ChatPayload { Sender = sender, Text = text }),
+		});
+	}
+
+	private void AddChatMessage (string sender, string text) {
+		chatHistory.AppendText ($"[b]{sender}:[/b] {text}\n");
+	}
+
+	private void AddChatSystem (string text) {
+		chatHistory.AppendText ($"[color=gray][i]{text}[/i][/color]\n");
 	}
 
 	// ==================== TRANSITION ====================
@@ -427,19 +473,9 @@ public partial class Lobby : Control {
 	}
 
 	private static string GetLocalIp () {
-		foreach (var addr in System.Net.Dns.GetHostAddresses (System.Net.Dns.GetHostName ())) {
+		foreach (var addr in System.Net.Dns.GetHostAddresses (System.Net.Dns.GetHostName ()))
 			if (addr.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork)
 				return addr.ToString ();
-		}
 		return "127.0.0.1";
-	}
-
-	private static Label MakeLabel (string text) => new Label { Text = text };
-	private static Control HSpacer () => new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
-	private static Label SectionLabel (string text) {
-		var l = new Label { Text = text, HorizontalAlignment = HorizontalAlignment.Center };
-		l.AddThemeFontSizeOverride ("font_size", 22);
-		l.AddThemeColorOverride ("font_color", Colors.White);
-		return l;
 	}
 }
