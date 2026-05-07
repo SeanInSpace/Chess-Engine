@@ -9,6 +9,13 @@ using Godot;
 // while the scene tree is rebuilt.
 public partial class GameConfig : Node {
 
+	private const string SettingsPath = "user://settings.cfg";
+
+	public override void _Ready () {
+		LoadSettings ();
+		CallDeferred (nameof (ApplySettings));
+	}
+
 	// --- game mode ---
 	public enum GameMode { LocalHuman, LocalAI, NetworkHost, NetworkClient }
 	public GameMode Mode { get; set; } = GameMode.LocalHuman;
@@ -44,6 +51,11 @@ public partial class GameConfig : Node {
 	public Color DarkSquareColor { get; set; } = new Color (0.58f, 0.48f, 0.37f);
 	public bool AutoFlipBoard { get; set; } = false;
 
+	// --- display / audio (persist, not reset) ---
+	public bool Fullscreen { get; set; } = false;
+	public Vector2I Resolution { get; set; } = new Vector2I (1280, 720);
+	public float MasterVolume { get; set; } = 80f;
+
 	// --- variant ---
 	public string Variant { get; set; } = "Standard";
 	public int ChaosInterval { get; set; } = 5;
@@ -69,6 +81,66 @@ public partial class GameConfig : Node {
 		StartingFen = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 		CustomPieceJsons.Clear ();
 		Network = null;
+	}
+
+	// ==================== SETTINGS PERSISTENCE ====================
+
+	public void SaveSettings () {
+		var cfg = new ConfigFile ();
+		cfg.SetValue ("display", "fullscreen", Fullscreen);
+		cfg.SetValue ("display", "resolution_x", Resolution.X);
+		cfg.SetValue ("display", "resolution_y", Resolution.Y);
+		cfg.SetValue ("audio", "master_volume", MasterVolume);
+		cfg.SetValue ("gameplay", "show_legal_moves", ShowLegalMoves);
+		cfg.SetValue ("gameplay", "auto_flip_board", AutoFlipBoard);
+		cfg.SetValue ("gameplay", "ai_difficulty", AiDifficulty);
+		cfg.SetValue ("board", "light_r", LightSquareColor.R);
+		cfg.SetValue ("board", "light_g", LightSquareColor.G);
+		cfg.SetValue ("board", "light_b", LightSquareColor.B);
+		cfg.SetValue ("board", "dark_r", DarkSquareColor.R);
+		cfg.SetValue ("board", "dark_g", DarkSquareColor.G);
+		cfg.SetValue ("board", "dark_b", DarkSquareColor.B);
+		cfg.Save (SettingsPath);
+	}
+
+	public void LoadSettings () {
+		var cfg = new ConfigFile ();
+		if (cfg.Load (SettingsPath) != Error.Ok) return;
+
+		Fullscreen = cfg.GetValue ("display", "fullscreen", false).AsBool ();
+		int rx = cfg.GetValue ("display", "resolution_x", 1280).AsInt32 ();
+		int ry = cfg.GetValue ("display", "resolution_y", 720).AsInt32 ();
+		Resolution = new Vector2I (rx, ry);
+		MasterVolume = cfg.GetValue ("audio", "master_volume", 80.0f).AsSingle ();
+		ShowLegalMoves = cfg.GetValue ("gameplay", "show_legal_moves", true).AsBool ();
+		AutoFlipBoard = cfg.GetValue ("gameplay", "auto_flip_board", false).AsBool ();
+		AiDifficulty = cfg.GetValue ("gameplay", "ai_difficulty", 1).AsInt32 ();
+
+		float lr = cfg.GetValue ("board", "light_r", 0.95f).AsSingle ();
+		float lg = cfg.GetValue ("board", "light_g", 0.84f).AsSingle ();
+		float lb = cfg.GetValue ("board", "light_b", 0.67f).AsSingle ();
+		LightSquareColor = new Color (lr, lg, lb);
+		float dr = cfg.GetValue ("board", "dark_r", 0.58f).AsSingle ();
+		float dg = cfg.GetValue ("board", "dark_g", 0.48f).AsSingle ();
+		float db = cfg.GetValue ("board", "dark_b", 0.37f).AsSingle ();
+		DarkSquareColor = new Color (dr, dg, db);
+	}
+
+	public void ApplySettings () {
+		var win = GetTree ()?.Root;
+		if (win != null) {
+			win.Mode = Fullscreen
+				? Window.ModeEnum.Fullscreen
+				: Window.ModeEnum.Windowed;
+
+			if (!Fullscreen) {
+				win.Size = Resolution;
+				win.MoveToCenter ();
+			}
+		}
+
+		float volDb = MasterVolume > 0 ? Mathf.LinearToDb (MasterVolume / 100f) : -80f;
+		AudioServer.SetBusVolumeDb (0, volDb);
 	}
 }
 

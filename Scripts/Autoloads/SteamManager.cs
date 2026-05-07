@@ -30,12 +30,9 @@ public partial class SteamManager : Node {
 
 	public override void _Ready () {
 		try {
-			if (SteamNative.RestartAppIfNecessary (AppId)) {
-				GD.Print ("Steam: relaunching through Steam client...");
-				GetTree ().Quit ();
-				return;
-			}
-
+			// Skip RestartAppIfNecessary — it kills the process when not
+			// launched through Steam, which breaks "Add Non-Steam Game" and
+			// editor testing. The steam_appid.txt file handles app identity.
 			int result = SteamNative.InitFlat (IntPtr.Zero);
 			if (result != 0) {
 				GD.Print ($"Steam init failed (code {result}). Direct Connect only.");
