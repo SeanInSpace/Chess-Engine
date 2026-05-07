@@ -83,7 +83,6 @@ public partial class ChessEngine : Node2D {
 	private readonly List<string> boardHistory = new ();
 	private int historyIndex = -1;
 	private bool isViewingHistory;
-	private HBoxContainer historyPanel;
 	private Label historyLabel;
 
 	// --- constants ---
@@ -117,25 +116,19 @@ public partial class ChessEngine : Node2D {
 		board = Fen.Parse (startingFEN);
 		BuildPieceViews ();
 
-		// --- toggle buttons ---
-		debugMovePieces = (DebugMovePieces) GetNode ("Camera2D/CanvasLayer/GridContainer/CheckButton");
-		debugMovePieces.Text = "Debug";
+		// --- scene-defined UI ---
+		debugMovePieces = GetNode<DebugMovePieces> ("%DebugToggle");
+		var hintsToggle = GetNode<CheckButton> ("%HintsToggle");
+		hintsToggle.ButtonPressed = showLegalMoves;
+		hintsToggle.Toggled += pressed => showLegalMoves = pressed;
 
-		var highlightToggle = GetNode<CheckButton> ("Camera2D/CanvasLayer/GridContainer/CheckButton2");
-		highlightToggle.Text = "Hints";
-		highlightToggle.ButtonPressed = showLegalMoves;
-		highlightToggle.Toggled += pressed => showLegalMoves = pressed;
+		statusLabel = GetNode<Label> ("%StatusLabel");
+		notationLabel = GetNode<RichTextLabel> ("%NotationLabel");
+		historyLabel = GetNode<Label> ("%HistoryLabel");
+		whiteClockLabel = GetNode<Label> ("%WhiteClockLabel");
+		blackClockLabel = GetNode<Label> ("%BlackClockLabel");
 
-		var canvasLayer = GetNode<CanvasLayer> ("Camera2D/CanvasLayer");
-
-		// --- status label ---
-		statusLabel = new Label { Position = new Vector2 (20, 10) };
-		statusLabel.AddThemeColorOverride ("font_color", Colors.White);
-		statusLabel.AddThemeFontSizeOverride ("font_size", 20);
-		canvasLayer.AddChild (statusLabel);
-
-		// --- menu button ---
-		var menuBtn = new Button { Text = "Menu", Position = new Vector2 (1078, 130) };
+		var menuBtn = GetNode<Button> ("%MenuButton");
 		menuBtn.Pressed += () => {
 			if (isNetworkGame) {
 				network?.Shutdown ();
@@ -143,24 +136,13 @@ public partial class ChessEngine : Node2D {
 			}
 			GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
 		};
-		canvasLayer.AddChild (menuBtn);
 
-		// --- notation panel ---
-		var notationScroll = new ScrollContainer {
-			Position = new Vector2 (1078, 160),
-			Size = new Vector2 (200, 200),
-		};
-		notationLabel = new RichTextLabel {
-			BbcodeEnabled = true, FitContent = true,
-			CustomMinimumSize = new Vector2 (190, 0),
-			ScrollFollowing = true,
-		};
-		notationLabel.AddThemeFontSizeOverride ("normal_font_size", 14);
-		notationScroll.AddChild (notationLabel);
-		canvasLayer.AddChild (notationScroll);
+		// History navigation buttons.
+		GetNode<Button> ("%FirstBtn").Pressed += () => NavigateHistory (0);
+		GetNode<Button> ("%PrevBtn").Pressed += () => NavigateHistory (historyIndex - 1);
+		GetNode<Button> ("%NextBtn").Pressed += () => NavigateHistory (historyIndex + 1);
+		GetNode<Button> ("%LastBtn").Pressed += () => NavigateHistory (boardHistory.Count - 1);
 
-		// --- board history nav ---
-		BuildHistoryPanel (canvasLayer);
 		boardHistory.Add (startingFEN);
 		historyIndex = 0;
 		UpdateHistoryLabel ();
@@ -175,7 +157,7 @@ public partial class ChessEngine : Node2D {
 			// Flip board if playing as Black.
 			if (localColor == PieceColor.Black && whiteAtBottom) FlipBoard ();
 
-			BuildNetworkUI (canvasLayer);
+			BuildNetworkUI (GetNode<CanvasLayer> ("Camera2D/CanvasLayer"));
 		}
 
 		// --- clock setup ---
@@ -183,7 +165,7 @@ public partial class ChessEngine : Node2D {
 			clock = new ChessClock (config.BaseTimeSeconds, config.IncrementSeconds);
 			clock.OnFlag += OnClockFlag;
 			clock.Start ();
-			BuildClockUI (canvasLayer);
+			SetupClockLabels ();
 		}
 
 		UpdateStatusLabel ();
@@ -561,23 +543,13 @@ public partial class ChessEngine : Node2D {
 
 	// ====================== CLOCK ======================
 
-	private void BuildClockUI (CanvasLayer canvasLayer) {
-		// Opponent clock (top).
-		var oppLabel = new Label { Position = new Vector2 (20, 40) };
-		oppLabel.AddThemeFontSizeOverride ("font_size", 18);
-		canvasLayer.AddChild (oppLabel);
-
-		// Local clock (bottom — or top if local is white and opponent is black).
-		var localLabel = new Label { Position = new Vector2 (20, 65) };
-		localLabel.AddThemeFontSizeOverride ("font_size", 18);
-		canvasLayer.AddChild (localLabel);
-
-		if (!isNetworkGame || localColor == PieceColor.White) {
-			whiteClockLabel = localLabel;
-			blackClockLabel = oppLabel;
-		} else {
-			whiteClockLabel = oppLabel;
-			blackClockLabel = localLabel;
+	private void SetupClockLabels () {
+		// Labels already exist in the scene. If playing as Black in network,
+		// swap so the opponent's clock appears on top.
+		if (isNetworkGame && localColor == PieceColor.Black) {
+			var tmp = whiteClockLabel;
+			whiteClockLabel = blackClockLabel;
+			blackClockLabel = tmp;
 		}
 	}
 
@@ -632,18 +604,17 @@ public partial class ChessEngine : Node2D {
 	// ====================== RESIGN / DRAW ======================
 
 	private void BuildNetworkUI (CanvasLayer canvasLayer) {
-		float y = 370;
+		var netSection = GetNode<VBoxContainer> ("%NetworkSection");
 
-		resignButton = new Button { Text = "Resign", Position = new Vector2 (1078, y) };
+		resignButton = new Button { Text = "Resign" };
 		resignButton.Pressed += OnResignPressed;
-		canvasLayer.AddChild (resignButton);
+		netSection.AddChild (resignButton);
 
-		drawButton = new Button { Text = "Offer Draw", Position = new Vector2 (1078, y + 35) };
+		drawButton = new Button { Text = "Offer Draw" };
 		drawButton.Pressed += OnDrawOfferPressed;
-		canvasLayer.AddChild (drawButton);
+		netSection.AddChild (drawButton);
 
-		// Chat panel below.
-		BuildChatUI (canvasLayer, y + 80);
+		BuildChatUI (netSection);
 	}
 
 	private void OnResignPressed () {
@@ -690,12 +661,11 @@ public partial class ChessEngine : Node2D {
 
 	// ====================== CHAT ======================
 
-	private void BuildChatUI (CanvasLayer canvasLayer, float y) {
-		chatContainer = new VBoxContainer {
-			Position = new Vector2 (1078, y),
-			CustomMinimumSize = new Vector2 (200, 200),
-		};
-		canvasLayer.AddChild (chatContainer);
+	private void BuildChatUI (VBoxContainer parent) {
+		chatContainer = new VBoxContainer ();
+		chatContainer.AddThemeConstantOverride ("separation", 4);
+		parent.AddChild (new HSeparator ());
+		parent.AddChild (chatContainer);
 
 		var chatLabel = new Label { Text = "Chat" };
 		chatLabel.AddThemeFontSizeOverride ("font_size", 14);
@@ -871,34 +841,6 @@ public partial class ChessEngine : Node2D {
 	}
 
 	// ====================== BOARD HISTORY ======================
-
-	private void BuildHistoryPanel (CanvasLayer layer) {
-		historyPanel = new HBoxContainer { Position = new Vector2 (1078, 370) };
-		historyPanel.AddThemeConstantOverride ("separation", 4);
-
-		var firstBtn = new Button { Text = "<<", CustomMinimumSize = new Vector2 (35, 30) };
-		firstBtn.Pressed += () => NavigateHistory (0);
-		historyPanel.AddChild (firstBtn);
-
-		var prevBtn = new Button { Text = "<", CustomMinimumSize = new Vector2 (35, 30) };
-		prevBtn.Pressed += () => NavigateHistory (historyIndex - 1);
-		historyPanel.AddChild (prevBtn);
-
-		historyLabel = new Label { CustomMinimumSize = new Vector2 (60, 0), HorizontalAlignment = HorizontalAlignment.Center };
-		historyLabel.AddThemeColorOverride ("font_color", Colors.White);
-		historyLabel.AddThemeFontSizeOverride ("font_size", 13);
-		historyPanel.AddChild (historyLabel);
-
-		var nextBtn = new Button { Text = ">", CustomMinimumSize = new Vector2 (35, 30) };
-		nextBtn.Pressed += () => NavigateHistory (historyIndex + 1);
-		historyPanel.AddChild (nextBtn);
-
-		var lastBtn = new Button { Text = ">>", CustomMinimumSize = new Vector2 (35, 30) };
-		lastBtn.Pressed += () => NavigateHistory (boardHistory.Count - 1);
-		historyPanel.AddChild (lastBtn);
-
-		layer.AddChild (historyPanel);
-	}
 
 	private void RecordBoardState () {
 		var fen = FenExport.ToFen (board);
