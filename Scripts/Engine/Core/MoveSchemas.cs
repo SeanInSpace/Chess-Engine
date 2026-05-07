@@ -49,4 +49,24 @@ public static class MoveSchemas {
 	public static PropertySchema[] For (string moveName) {
 		return Schemas.TryGetValue (moveName, out var s) ? s : Array.Empty<PropertySchema> ();
 	}
+
+	// Plain-English descriptions for the move type dropdown tooltips.
+	public static readonly Dictionary<string, string> Descriptions = new (StringComparer.OrdinalIgnoreCase) {
+		["OrthogonalMove"] = "Slide horizontally/vertically (like a Rook). Quiet move only.",
+		["OrthogonalCapture"] = "Capture along horizontal/vertical lines (like a Rook).",
+		["DiagonalMove"] = "Slide diagonally (like a Bishop). Quiet move only.",
+		["DiagonalCapture"] = "Capture along diagonal lines (like a Bishop).",
+		["ForwardMove"] = "Move forward only, no capture (like a Pawn push).",
+		["InitialForwardVerticalMove"] = "Double-push from starting rank (Pawn's first move).",
+		["ForwardDiagonalCapture"] = "Capture diagonally forward (like a Pawn capture).",
+		["LMove"] = "Jump in an L-shape to empty squares (like a Knight). Can't be blocked.",
+		["LCapture"] = "Capture in an L-shape (like a Knight). Can't be blocked.",
+		["EnPassantCapture"] = "En passant capture rule (Pawn-specific).",
+		["PromotionMove"] = "Promote on reaching the back rank (Pawn-specific).",
+		["CastlingMove"] = "Castle with a partner piece (King+Rook style).",
+	};
+
+	public static string DescriptionFor (string moveName) {
+		return Descriptions.TryGetValue (moveName, out var d) ? d : "";
+	}
 }

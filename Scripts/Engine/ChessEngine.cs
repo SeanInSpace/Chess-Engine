@@ -105,7 +105,8 @@ public partial class ChessEngine : Node2D {
 		localColor = config.LocalColor;
 		aiColor = localColor == PieceColor.White ? PieceColor.Black : PieceColor.White;
 		showLegalMoves = config.ShowLegalMoves;
-		if (isNetworkGame) startingFEN = config.StartingFen;
+		if (!string.IsNullOrEmpty (config.StartingFen))
+			startingFEN = config.StartingFen;
 
 		// Set up the variant rules.
 		Rules.Variant = VariantFactory.Create (config.Variant);

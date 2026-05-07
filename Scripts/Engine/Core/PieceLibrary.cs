@@ -117,6 +117,14 @@ public static class PieceLibrary {
 
 	public static bool Contains (string id) => byId.ContainsKey (id);
 
+	public static void Unregister (string id) {
+		if (!byId.TryGetValue (id, out var def)) return;
+		if (builtInIds.Contains (id)) return;
+		byId.Remove (id);
+		if (!string.IsNullOrEmpty (def.FenChar) && def.FenChar.Length == 1)
+			byFenChar.Remove (char.ToLowerInvariant (def.FenChar[0]));
+	}
+
 	// Builds a fresh PieceData from the named definition, populating its
 	// tags and IMove list. Each call returns a new instance so two pieces
 	// of the same id don't share mutable state.

@@ -39,6 +39,9 @@ public partial class BoardEvaluatorUI : Control {
 		GetNode<Button> ("%LoadButton").Pressed += OnLoad;
 		GetNode<Button> ("%AnalyzeButton").Pressed += OnAnalyze;
 
+		// Build "Play from here" buttons.
+		BuildPlayButtons ();
+
 		DrawBoard ();
 		OnLoad ();
 	}
@@ -155,6 +158,45 @@ public partial class BoardEvaluatorUI : Control {
 		string from = SquareToAlg (move.From);
 		string to = SquareToAlg (move.To);
 		bestMoveLabel.Text = $"{from}{to}  ({FormatEval (score)})";
+	}
+
+	private void BuildPlayButtons () {
+		var analyzeBtn = GetNode<Button> ("%AnalyzeButton");
+		var parent = analyzeBtn.GetParent () as VBoxContainer;
+		if (parent == null) return;
+
+		parent.AddChild (new HSeparator ());
+
+		var playHeader = new Label { Text = "Play from this position" };
+		playHeader.AddThemeFontSizeOverride ("font_size", 18);
+		playHeader.AddThemeColorOverride ("font_color", new Color (0.85f, 0.85f, 0.85f));
+		parent.AddChild (playHeader);
+
+		var btnRow = new HBoxContainer ();
+		btnRow.AddThemeConstantOverride ("separation", 8);
+
+		var vsHumanBtn = new Button { Text = "vs Human", CustomMinimumSize = new Vector2 (0, 35) };
+		vsHumanBtn.Pressed += () => StartGame (GameConfig.GameMode.LocalHuman);
+		btnRow.AddChild (vsHumanBtn);
+
+		var vsAIBtn = new Button { Text = "vs AI", CustomMinimumSize = new Vector2 (0, 35) };
+		vsAIBtn.Pressed += () => StartGame (GameConfig.GameMode.LocalAI);
+		btnRow.AddChild (vsAIBtn);
+
+		parent.AddChild (btnRow);
+	}
+
+	private void StartGame (GameConfig.GameMode mode) {
+		var fen = fenInput.Text.Trim ();
+		if (string.IsNullOrEmpty (fen)) return;
+
+		var config = GetNode<GameConfig> ("/root/GameConfig");
+		config.Reset ();
+		config.Mode = mode;
+		config.StartingFen = fen;
+		config.LocalColor = PieceColor.White;
+		config.Variant = "Standard";
+		GetTree ().ChangeSceneToFile ("res://Main/Main.tscn");
 	}
 
 	private static string FormatEval (int cp) {
