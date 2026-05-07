@@ -57,6 +57,7 @@ public partial class MainMenu : Control {
 		AddMenuButton ("Online Game", OnOnlineGame);
 		AddMenuButton ("Play vs AI", OnPlayAI);
 		AddMenuButton ("Piece Creation", OnPieceCreation);
+		AddMenuButton ("Board Evaluator", OnBoardEvaluator);
 		AddMenuButton ("Settings", OnSettings);
 		AddMenuButton ("Exit", OnExit);
 
@@ -140,6 +141,10 @@ public partial class MainMenu : Control {
 
 	private void OnPieceCreation () {
 		GetTree ().ChangeSceneToFile ("res://PieceCreation/PieceCreation.tscn");
+	}
+
+	private void OnBoardEvaluator () {
+		GetTree ().ChangeSceneToFile ("res://BoardEvaluator/BoardEvaluator.tscn");
 	}
 
 	private void OnSettings () {

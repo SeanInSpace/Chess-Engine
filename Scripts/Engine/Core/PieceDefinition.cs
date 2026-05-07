@@ -20,4 +20,9 @@ public class PieceDefinition {
 
 	// Composable IMove primitives this piece carries.
 	public MoveSpec[] Moves { get; set; } = Array.Empty<MoveSpec> ();
+
+	// Material value in centipawns (100 = 1 pawn). When 0 (the default),
+	// PieceLibrary auto-estimates the value from the moveset via
+	// PieceValueEstimator. Set explicitly in JSON to override the estimate.
+	public int Value { get; set; } = 0;
 }

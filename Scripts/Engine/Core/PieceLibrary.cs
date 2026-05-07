@@ -20,6 +20,11 @@ public static class PieceLibrary {
 		new (StringComparer.OrdinalIgnoreCase);
 	private static readonly Dictionary<char, PieceDefinition> byFenChar = new ();
 
+	// IDs and FEN chars registered during built-in loading. Protected from
+	// overwrite by user-created pieces.
+	private static readonly HashSet<string> builtInIds = new (StringComparer.OrdinalIgnoreCase);
+	private static readonly HashSet<char> builtInFenChars = new ();
+
 	private static readonly JsonSerializerOptions Options = new () {
 		PropertyNameCaseInsensitive = true,
 		ReadCommentHandling = JsonCommentHandling.Skip,
@@ -31,13 +36,21 @@ public static class PieceLibrary {
 	public static void Reset () {
 		byId.Clear ();
 		byFenChar.Clear ();
+		builtInIds.Clear ();
+		builtInFenChars.Clear ();
 	}
+
+	public static bool IsBuiltIn (string id) => builtInIds.Contains (id);
+	public static bool IsBuiltInFenChar (char c) => builtInFenChars.Contains (char.ToLowerInvariant (c));
 
 #if GODOT
 	// Convenience: clears, then loads built-ins and any user-created pieces.
 	public static void Initialize () {
 		Reset ();
 		LoadDirectory ("res://data/pieces/");
+		// Snapshot built-in IDs so user pieces can't overwrite them.
+		foreach (var id in byId.Keys) builtInIds.Add (id);
+		foreach (var c in byFenChar.Keys) builtInFenChars.Add (c);
 		LoadDirectory ("user://pieces/");
 	}
 
@@ -78,6 +91,22 @@ public static class PieceLibrary {
 	public static void Register (PieceDefinition def) {
 		if (string.IsNullOrWhiteSpace (def.Id))
 			throw new ArgumentException ("PieceDefinition.Id is required.");
+
+		// Silently skip if a user piece tries to overwrite a built-in.
+		if (builtInIds.Contains (def.Id)) {
+#if GODOT
+			GD.PrintErr ($"PieceLibrary: skipping user piece '{def.Id}' — conflicts with built-in.");
+#endif
+			return;
+		}
+		if (!string.IsNullOrEmpty (def.FenChar) && def.FenChar.Length == 1
+			&& builtInFenChars.Contains (char.ToLowerInvariant (def.FenChar[0]))) {
+#if GODOT
+			GD.PrintErr ($"PieceLibrary: skipping user piece '{def.Id}' — FEN char '{def.FenChar}' conflicts with built-in.");
+#endif
+			return;
+		}
+
 		byId[def.Id] = def;
 		if (!string.IsNullOrEmpty (def.FenChar) && def.FenChar.Length == 1) {
 			byFenChar[char.ToLowerInvariant (def.FenChar[0])] = def;
@@ -91,11 +120,28 @@ public static class PieceLibrary {
 	// Builds a fresh PieceData from the named definition, populating its
 	// tags and IMove list. Each call returns a new instance so two pieces
 	// of the same id don't share mutable state.
+	// Creates a PieceData with tags and moves but without value estimation.
+	// Used by PieceValueEstimator to avoid infinite recursion.
+	internal static PieceData InstantiateRaw (string id, PieceColor color, Position pos) {
+		if (!byId.TryGetValue (id, out var def))
+			throw new ArgumentException ($"Unknown piece id: '{id}'. Loaded: {string.Join (", ", byId.Keys)}");
+
+		var piece = new PieceData (def.Id, color, pos, 0);
+		foreach (var tag in def.Tags) piece.Tags.Add (tag);
+		foreach (var spec in def.Moves) piece.AddMove (spec.Build ());
+		return piece;
+	}
+
 	public static PieceData Instantiate (string id, PieceColor color, Position pos) {
 		if (!byId.TryGetValue (id, out var def))
 			throw new ArgumentException ($"Unknown piece id: '{id}'. Loaded: {string.Join (", ", byId.Keys)}");
 
-		var piece = new PieceData (def.Id, color, pos);
+		int value = def.Value;
+		if (value == 0 && !Array.Exists (def.Tags, t =>
+				string.Equals (t, "royal", StringComparison.OrdinalIgnoreCase)))
+			value = PieceValueEstimator.EstimateValue (id);
+
+		var piece = new PieceData (def.Id, color, pos, value);
 		foreach (var tag in def.Tags) piece.Tags.Add (tag);
 		foreach (var spec in def.Moves) piece.AddMove (spec.Build ());
 		return piece;

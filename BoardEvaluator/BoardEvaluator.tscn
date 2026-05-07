@@ -1,0 +1,172 @@
+[gd_scene load_steps=2 format=3 uid="uid://dcboardeval01"]
+
+[ext_resource type="Script" path="res://BoardEvaluator/BoardEvaluatorUI.cs" id="1_script"]
+
+[node name="BoardEvaluator" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.1, 0.1, 0.12, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 15
+
+[node name="Columns" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="LeftPanel" type="VBoxContainer" parent="Margin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.5
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/Columns/LeftPanel/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "Board Evaluator"
+
+[node name="Spacer" type="Control" parent="Margin/Columns/LeftPanel/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackButton" type="Button" parent="Margin/Columns/LeftPanel/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back to Menu"
+
+[node name="FenRow" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FenLabel" type="Label" parent="Margin/Columns/LeftPanel/FenRow"]
+layout_mode = 2
+text = "FEN:"
+
+[node name="FenInput" type="LineEdit" parent="Margin/Columns/LeftPanel/FenRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+text = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"
+
+[node name="LoadButton" type="Button" parent="Margin/Columns/LeftPanel/FenRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Load"
+
+[node name="Sep1" type="HSeparator" parent="Margin/Columns/LeftPanel"]
+layout_mode = 2
+
+[node name="BoardContainer" type="SubViewportContainer" parent="Margin/Columns/LeftPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+stretch = true
+
+[node name="SubViewport" type="SubViewport" parent="Margin/Columns/LeftPanel/BoardContainer"]
+size = Vector2i(272, 272)
+
+[node name="BoardRoot" type="Node2D" parent="Margin/Columns/LeftPanel/BoardContainer/SubViewport"]
+unique_name_in_owner = true
+
+[node name="RightPanel" type="VBoxContainer" parent="Margin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="EvalHeader" type="Label" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Evaluation"
+
+[node name="Sep2" type="HSeparator" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+
+[node name="WhiteEvalLabel" type="Label" parent="Margin/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "White: —"
+
+[node name="BlackEvalLabel" type="Label" parent="Margin/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+text = "Black: —"
+
+[node name="Sep3" type="HSeparator" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Margin/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Status: —"
+
+[node name="Sep4" type="HSeparator" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+
+[node name="PieceListHeader" type="Label" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Material"
+
+[node name="MaterialLabel" type="RichTextLabel" parent="Margin/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+theme_override_font_sizes/normal_font_size = 14
+
+[node name="Sep5" type="HSeparator" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+
+[node name="BestMoveHeader" type="Label" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Best Move (depth 3)"
+
+[node name="BestMoveLabel" type="Label" parent="Margin/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "—"
+
+[node name="AnalyzeButton" type="Button" parent="Margin/Columns/RightPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 35)
+text = "Analyze Position"

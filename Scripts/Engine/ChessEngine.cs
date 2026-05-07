@@ -79,6 +79,13 @@ public partial class ChessEngine : Node2D {
 	private PieceColor secondPhaseSide; // who needs to do the second phase
 	private DrawbackSelectionPanel drawbackPanel;
 
+	// --- board history (FEN snapshots for replay) ---
+	private readonly List<string> boardHistory = new ();
+	private int historyIndex = -1;
+	private bool isViewingHistory;
+	private HBoxContainer historyPanel;
+	private Label historyLabel;
+
 	// --- constants ---
 	private const int SquareSize = 34;
 	private const int PieceOffset = 17;
@@ -151,6 +158,12 @@ public partial class ChessEngine : Node2D {
 		notationScroll.AddChild (notationLabel);
 		canvasLayer.AddChild (notationScroll);
 
+		// --- board history nav ---
+		BuildHistoryPanel (canvasLayer);
+		boardHistory.Add (startingFEN);
+		historyIndex = 0;
+		UpdateHistoryLabel ();
+
 		// --- network setup ---
 		if (isNetworkGame) {
 			network = config.Network;
@@ -214,6 +227,13 @@ public partial class ChessEngine : Node2D {
 
 	private void HandleMouseClick () {
 		if (gameOver) return;
+
+		// If viewing history, snap back to the live position first.
+		if (isViewingHistory) {
+			NavigateHistory (boardHistory.Count - 1);
+			RebuildViewsFromBoard ();
+			return;
+		}
 
 		// Block input when it's not the local player's turn.
 		if (isNetworkGame && board.SideToMove != localColor) return;
@@ -328,6 +348,7 @@ public partial class ChessEngine : Node2D {
 		}
 
 		RecordNotation (action);
+		RecordBoardState ();
 		UpdateStatusLabel ();
 		ClearHighlights ();
 		selectedPiecePosition = null;
@@ -400,18 +421,18 @@ public partial class ChessEngine : Node2D {
 	// ====================== AI ======================
 
 	private void MakeAIMove () {
-		var legalMoves = Rules.GenerateLegalMoves (board, aiColor).ToList ();
-		if (legalMoves.Count == 0) return;
-		var chosen = legalMoves[rng.Next (legalMoves.Count)];
+		var chosen = ChessAI.ChooseMove (board, aiColor, config.AiDifficulty, rng);
+		if (chosen == null) return;
 		ExecuteMove (chosen);
-		// Second phase (duck) is handled inside ExecuteMove → MakeAISecondPhase.
 	}
 
 	private void MakeAISecondPhase () {
 		if (Rules.Variant is DuckChessRules duck) {
 			var placements = duck.GenerateDuckPlacements (board).ToList ();
 			if (placements.Count > 0) {
-				var chosen = placements[rng.Next (placements.Count)];
+				var chosen = config.AiDifficulty > 0
+					? ChessAI.ChooseBestAction (board, aiColor, placements.Cast<MoveAction> ().ToList ())
+					: placements[rng.Next (placements.Count)];
 				ApplyAction (chosen);
 				awaitingSecondPhase = false;
 				CompleteMove (chosen, secondPhaseSide);
@@ -846,6 +867,94 @@ public partial class ChessEngine : Node2D {
 		};
 		if (status != GameStatus.Ongoing && status != GameStatus.Check)
 			gameOver = true;
+	}
+
+	// ====================== BOARD HISTORY ======================
+
+	private void BuildHistoryPanel (CanvasLayer layer) {
+		historyPanel = new HBoxContainer { Position = new Vector2 (1078, 370) };
+		historyPanel.AddThemeConstantOverride ("separation", 4);
+
+		var firstBtn = new Button { Text = "<<", CustomMinimumSize = new Vector2 (35, 30) };
+		firstBtn.Pressed += () => NavigateHistory (0);
+		historyPanel.AddChild (firstBtn);
+
+		var prevBtn = new Button { Text = "<", CustomMinimumSize = new Vector2 (35, 30) };
+		prevBtn.Pressed += () => NavigateHistory (historyIndex - 1);
+		historyPanel.AddChild (prevBtn);
+
+		historyLabel = new Label { CustomMinimumSize = new Vector2 (60, 0), HorizontalAlignment = HorizontalAlignment.Center };
+		historyLabel.AddThemeColorOverride ("font_color", Colors.White);
+		historyLabel.AddThemeFontSizeOverride ("font_size", 13);
+		historyPanel.AddChild (historyLabel);
+
+		var nextBtn = new Button { Text = ">", CustomMinimumSize = new Vector2 (35, 30) };
+		nextBtn.Pressed += () => NavigateHistory (historyIndex + 1);
+		historyPanel.AddChild (nextBtn);
+
+		var lastBtn = new Button { Text = ">>", CustomMinimumSize = new Vector2 (35, 30) };
+		lastBtn.Pressed += () => NavigateHistory (boardHistory.Count - 1);
+		historyPanel.AddChild (lastBtn);
+
+		layer.AddChild (historyPanel);
+	}
+
+	private void RecordBoardState () {
+		var fen = FenExport.ToFen (board);
+		// If we were viewing a past state, trim future states.
+		if (historyIndex < boardHistory.Count - 1)
+			boardHistory.RemoveRange (historyIndex + 1, boardHistory.Count - historyIndex - 1);
+		boardHistory.Add (fen);
+		historyIndex = boardHistory.Count - 1;
+		isViewingHistory = false;
+		UpdateHistoryLabel ();
+	}
+
+	private void NavigateHistory (int index) {
+		index = Math.Clamp (index, 0, boardHistory.Count - 1);
+		if (index == historyIndex) return;
+		historyIndex = index;
+		isViewingHistory = index < boardHistory.Count - 1;
+
+		// Rebuild the board visually from the FEN snapshot.
+		var snapshot = Fen.Parse (boardHistory[index]);
+		RebuildViewsFromSnapshot (snapshot);
+		UpdateHistoryLabel ();
+	}
+
+	private void RebuildViewsFromSnapshot (BoardState snapshot) {
+		// Remove all existing views.
+		foreach (var (_, view) in views) {
+			RemoveChild (view);
+			view.QueueFree ();
+		}
+		views.Clear ();
+
+		// Create views from snapshot pieces.
+		foreach (var piece in snapshot.AllPieces ()) {
+			var view = new PieceView ();
+			view.Bind (piece);
+			view.Scale = new Vector2 (PieceScale, PieceScale);
+			view.ZIndex = 2;
+			view.Position = BoardToScreen (piece.Position.X, piece.Position.Y);
+			AddChild (view);
+			// Use a temporary mapping — we don't update the real board.
+			views[piece] = view;
+		}
+	}
+
+	private void RebuildViewsFromBoard () {
+		foreach (var (_, view) in views) {
+			RemoveChild (view);
+			view.QueueFree ();
+		}
+		views.Clear ();
+		BuildPieceViews ();
+	}
+
+	private void UpdateHistoryLabel () {
+		if (historyLabel != null)
+			historyLabel.Text = $"{historyIndex}/{boardHistory.Count - 1}";
 	}
 
 	// ====================== MOVE NOTATION ======================

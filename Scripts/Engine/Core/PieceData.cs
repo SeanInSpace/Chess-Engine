@@ -15,19 +15,21 @@ public class PieceData {
 	public int MoveCount { get; private set; }
 	public bool HasMoved => MoveCount > 0;
 
+	// Material value in centipawns. Auto-estimated from moveset when not
+	// explicitly declared in the piece JSON definition.
+	public int Value { get; }
+
 	public HashSet<string> Tags { get; } = new (StringComparer.OrdinalIgnoreCase);
 
-	// Composable rule primitives that define how this piece moves.
-	// In Phase 3 these are populated by PieceLibrary from the JSON moves[]
-	// stanza; in Phase 8 they will additionally come from user-created defs.
 	public List<IMove> Moves { get; } = new ();
 
-	public PieceData (string id, PieceColor color, Position position) {
+	public PieceData (string id, PieceColor color, Position position, int value = 0) {
 		if (string.IsNullOrWhiteSpace (id))
 			throw new ArgumentException ("Piece Id cannot be empty.", nameof (id));
 		Id = id;
 		Color = color;
 		Position = position;
+		Value = value;
 		MoveCount = 0;
 	}
 

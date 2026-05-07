@@ -50,7 +50,7 @@ public partial class GameConfig : Node {
 	public int ChaosTimerLength { get; set; } = 7;
 
 	// --- AI ---
-	public int AiDifficulty { get; set; } = 0; // 0 = random, higher = future
+	public int AiDifficulty { get; set; } = 1; // 0 = random, 1 = easy, 2 = medium, 3 = hard
 
 	// --- network manager (persists across scene changes) ---
 	public NetworkManager Network { get; set; }

@@ -5,14 +5,14 @@ using System.Text.Json;
 using Godot;
 
 // In-game piece editor. Users define a piece's ID, FEN character, tags,
-// and composable IMove primitives through a dynamic form. Save writes a
-// JSON file to user://pieces/ that PieceLibrary picks up on next game load.
+// and composable IMove primitives through a form. Save writes a JSON file
+// to user://pieces/ that PieceLibrary picks up on next game load.
 //
-// The UI is built entirely in _Ready (no .tscn designer needed) so the
-// editor works without any manual scene construction.
+// Static layout lives in PieceCreation.tscn (editable in Godot). This
+// script wires up signals and manages the dynamic move-entry list.
 public partial class PieceCreator : Control {
 
-	// --- data backing the form ---
+	// --- scene references (unique names set in .tscn) ---
 	private LineEdit nameField;
 	private LineEdit fenField;
 	private CheckBox royalCheck;
@@ -20,156 +20,101 @@ public partial class PieceCreator : Control {
 	private LineEdit customTagsField;
 	private VBoxContainer moveListContainer;
 	private Label feedbackLabel;
+	private Label valueLabel;
+	private VBoxContainer customPieceList;
 
 	private readonly List<MoveEntryUI> moveEntries = new ();
-
-	// Cached list of registered move-type names for dropdowns.
 	private string[] moveTypeNames;
 
-	// ==================== LIFECYCLE ====================
-
 	public override void _Ready () {
-		// Ensure MoveRegistry is populated (its static ctor does it, but
-		// accessing .RegisteredNames forces it).
 		moveTypeNames = MoveRegistry.RegisteredNames.OrderBy (n => n).ToArray ();
 
-		BuildUI ();
+		nameField = GetNode<LineEdit> ("%NameField");
+		fenField = GetNode<LineEdit> ("%FenField");
+		royalCheck = GetNode<CheckBox> ("%RoyalCheck");
+		castlePartnerCheck = GetNode<CheckBox> ("%CastlePartnerCheck");
+		customTagsField = GetNode<LineEdit> ("%CustomTagsField");
+		moveListContainer = GetNode<VBoxContainer> ("%MoveList");
+		feedbackLabel = GetNode<Label> ("%FeedbackLabel");
+		valueLabel = GetNode<Label> ("%ValueLabel");
+		customPieceList = GetNode<VBoxContainer> ("%CustomPieceList");
+
+		GetNode<Button> ("%BackButton").Pressed += OnBack;
+		GetNode<Button> ("%AddMoveButton").Pressed += AddMoveEntry;
+		GetNode<Button> ("%SaveButton").Pressed += OnSave;
+
+		RefreshCustomPieceList ();
 	}
 
-	// ==================== UI CONSTRUCTION ====================
-
-	private void BuildUI () {
-		// Full-screen dark background.
-		var bg = new ColorRect {
-			Color = new Color (0.12f, 0.12f, 0.14f),
-			AnchorsPreset = (int) LayoutPreset.FullRect,
-		};
-		AddChild (bg);
-
-		// Scrollable root so the form doesn't clip on small screens.
-		var scroll = new ScrollContainer { AnchorsPreset = (int) LayoutPreset.FullRect };
-		scroll.OffsetLeft = 40;
-		scroll.OffsetTop = 20;
-		scroll.OffsetRight = -40;
-		scroll.OffsetBottom = -20;
-		AddChild (scroll);
-
-		var root = new VBoxContainer {
-			CustomMinimumSize = new Vector2 (700, 0),
-		};
-		root.AddThemeConstantOverride ("separation", 10);
-		scroll.AddChild (root);
-
-		// --- header ---
-		var header = new HBoxContainer ();
-		var title = new Label { Text = "Piece Creator" };
-		title.AddThemeFontSizeOverride ("font_size", 28);
-		header.AddChild (title);
-		header.AddChild (HSpacer ());
-		var backBtn = new Button { Text = "Back to Menu" };
-		backBtn.Pressed += () => GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
-		header.AddChild (backBtn);
-		root.AddChild (header);
-		root.AddChild (new HSeparator ());
-
-		// --- name + FEN char ---
-		var nameRow = new HBoxContainer ();
-		nameRow.AddChild (MakeLabel ("Name / ID:"));
-		nameField = new LineEdit { PlaceholderText = "e.g. Champion", CustomMinimumSize = new Vector2 (200, 0) };
-		nameRow.AddChild (nameField);
-		nameRow.AddChild (HSpacer ());
-		nameRow.AddChild (MakeLabel ("FEN char:"));
-		fenField = new LineEdit { PlaceholderText = "C", MaxLength = 1, CustomMinimumSize = new Vector2 (40, 0) };
-		nameRow.AddChild (fenField);
-		root.AddChild (nameRow);
-		root.AddChild (new HSeparator ());
-
-		// --- tags ---
-		root.AddChild (MakeLabel ("Tags:"));
-		var tagRow = new HBoxContainer ();
-		royalCheck = new CheckBox { Text = "royal" };
-		castlePartnerCheck = new CheckBox { Text = "castle-partner" };
-		tagRow.AddChild (royalCheck);
-		tagRow.AddChild (castlePartnerCheck);
-		tagRow.AddChild (HSpacer ());
-		tagRow.AddChild (MakeLabel ("Custom:"));
-		customTagsField = new LineEdit { PlaceholderText = "tag1, tag2", CustomMinimumSize = new Vector2 (200, 0) };
-		tagRow.AddChild (customTagsField);
-		root.AddChild (tagRow);
-		root.AddChild (new HSeparator ());
-
-		// --- moves ---
-		var movesHeader = new HBoxContainer ();
-		movesHeader.AddChild (MakeLabel ("Moves:"));
-		movesHeader.AddChild (HSpacer ());
-		var addMoveBtn = new Button { Text = "+ Add Move" };
-		addMoveBtn.Pressed += AddMoveEntry;
-		movesHeader.AddChild (addMoveBtn);
-		root.AddChild (movesHeader);
-
-		moveListContainer = new VBoxContainer ();
-		moveListContainer.AddThemeConstantOverride ("separation", 8);
-		root.AddChild (moveListContainer);
-		root.AddChild (new HSeparator ());
-
-		// --- save ---
-		var saveRow = new HBoxContainer ();
-		var saveBtn = new Button { Text = "Save Piece", CustomMinimumSize = new Vector2 (160, 40) };
-		saveBtn.Pressed += OnSave;
-		saveRow.AddChild (saveBtn);
-		saveRow.AddChild (HSpacer ());
-		feedbackLabel = new Label { Text = "" };
-		feedbackLabel.AddThemeColorOverride ("font_color", new Color (0.4f, 1f, 0.4f));
-		saveRow.AddChild (feedbackLabel);
-		root.AddChild (saveRow);
+	private void OnBack () {
+		GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
 	}
 
-	// ==================== MOVE ENTRIES ====================
+	// ==================== MOVE ENTRIES (dynamic) ====================
 
 	private void AddMoveEntry () {
 		var entry = new MoveEntryUI ();
 
 		var row = new VBoxContainer ();
+
+		// Panel background for visual grouping.
+		var panel = new PanelContainer ();
+		var style = new StyleBoxFlat {
+			BgColor = new Color (0.16f, 0.16f, 0.19f),
+			CornerRadiusTopLeft = 6, CornerRadiusTopRight = 6,
+			CornerRadiusBottomLeft = 6, CornerRadiusBottomRight = 6,
+			ContentMarginLeft = 10, ContentMarginRight = 10,
+			ContentMarginTop = 8, ContentMarginBottom = 8,
+		};
+		panel.AddThemeStyleboxOverride ("panel", style);
+
+		var inner = new VBoxContainer ();
+		inner.AddThemeConstantOverride ("separation", 6);
+
+		// Top row: type dropdown + remove button.
 		var topRow = new HBoxContainer ();
 
-		// Type dropdown.
 		entry.TypeDropdown = new OptionButton { CustomMinimumSize = new Vector2 (260, 0) };
-		for (int i = 0; i < moveTypeNames.Length; i++) {
+		for (int i = 0; i < moveTypeNames.Length; i++)
 			entry.TypeDropdown.AddItem (moveTypeNames[i], i);
-		}
-		entry.TypeDropdown.ItemSelected += _ => RebuildMoveProperties (entry);
+		entry.TypeDropdown.ItemSelected += _ => {
+			RebuildMoveProperties (entry);
+			UpdateValueEstimate ();
+		};
 		topRow.AddChild (entry.TypeDropdown);
 
-		topRow.AddChild (HSpacer ());
+		topRow.AddChild (new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
 
-		// Remove button.
 		var removeBtn = new Button { Text = "Remove" };
-		removeBtn.AddThemeColorOverride ("font_color", new Color (1, 0.3f, 0.3f));
+		removeBtn.AddThemeColorOverride ("font_color", new Color (1, 0.35f, 0.35f));
 		removeBtn.Pressed += () => RemoveMoveEntry (entry);
 		topRow.AddChild (removeBtn);
 
-		row.AddChild (topRow);
+		inner.AddChild (topRow);
 
-		// Properties container (populated when type changes).
+		// Properties container (rebuilt when type changes).
 		entry.PropsContainer = new VBoxContainer ();
-		row.AddChild (entry.PropsContainer);
+		inner.AddChild (entry.PropsContainer);
+
+		panel.AddChild (inner);
+		row.AddChild (panel);
 
 		entry.Container = row;
 		moveListContainer.AddChild (row);
 		moveEntries.Add (entry);
 
-		// Trigger initial property build for the first item in the dropdown.
 		RebuildMoveProperties (entry);
+		UpdateValueEstimate ();
 	}
 
 	private void RemoveMoveEntry (MoveEntryUI entry) {
 		moveListContainer.RemoveChild (entry.Container);
 		entry.Container.QueueFree ();
 		moveEntries.Remove (entry);
+		UpdateValueEstimate ();
 	}
 
 	private void RebuildMoveProperties (MoveEntryUI entry) {
-		// Clear old fields.
 		foreach (var child in entry.PropsContainer.GetChildren ()) {
 			entry.PropsContainer.RemoveChild (child);
 			((Node) child).QueueFree ();
@@ -179,13 +124,16 @@ public partial class PieceCreator : Control {
 		var typeName = moveTypeNames[entry.TypeDropdown.Selected];
 		var schemas = MoveSchemas.For (typeName);
 		if (schemas.Length == 0) {
-			entry.PropsContainer.AddChild (MakeLabel ("  (no parameters)"));
+			var hint = new Label { Text = "  (no parameters)" };
+			hint.AddThemeColorOverride ("font_color", new Color (0.5f, 0.5f, 0.5f));
+			entry.PropsContainer.AddChild (hint);
 			return;
 		}
 
 		foreach (var prop in schemas) {
 			var propRow = new HBoxContainer ();
-			propRow.AddChild (MakeLabel ($"  {prop.Name}:"));
+			propRow.AddThemeConstantOverride ("separation", 6);
+			propRow.AddChild (new Label { Text = $"  {prop.Name}:" });
 
 			Control field;
 			switch (prop.Type) {
@@ -195,13 +143,14 @@ public partial class PieceCreator : Control {
 						Value = Convert.ToDouble (prop.Default),
 						CustomMinimumSize = new Vector2 (80, 0),
 					};
+					spin.ValueChanged += _ => UpdateValueEstimate ();
 					field = spin;
 					break;
 				case "bool":
 					var chk = new CheckBox { ButtonPressed = Convert.ToBoolean (prop.Default) };
 					field = chk;
 					break;
-				default: // "string"
+				default:
 					var line = new LineEdit {
 						Text = prop.Default?.ToString () ?? "",
 						CustomMinimumSize = new Vector2 (160, 0),
@@ -212,10 +161,40 @@ public partial class PieceCreator : Control {
 
 			propRow.AddChild (field);
 			if (!prop.Required) {
-				propRow.AddChild (MakeLabel (" (optional)"));
+				var opt = new Label { Text = "(optional)" };
+				opt.AddThemeColorOverride ("font_color", new Color (0.5f, 0.5f, 0.5f));
+				propRow.AddChild (opt);
 			}
 			entry.PropsContainer.AddChild (propRow);
 			entry.PropFields[prop.Name] = field;
+		}
+	}
+
+	// ==================== VALUE ESTIMATION ====================
+
+	private void UpdateValueEstimate () {
+		if (moveEntries.Count == 0) {
+			valueLabel.Text = "—";
+			return;
+		}
+
+		try {
+			// Build a temporary piece definition from the current form state.
+			var moveDicts = CollectMoves ();
+			var json = JsonSerializer.Serialize (new Dictionary<string, object> {
+				["id"] = "__estimate__",
+				["fenChar"] = "X",
+				["tags"] = Array.Empty<string> (),
+				["moves"] = moveDicts.ToArray (),
+			});
+
+			PieceLibrary.LoadFromJson (json);
+			PieceValueEstimator.ResetCache ();
+			int cp = PieceValueEstimator.EstimateValue ("__estimate__");
+			float display = cp / 100f;
+			valueLabel.Text = $"~{display:F1}  ({cp} centipawns)";
+		} catch {
+			valueLabel.Text = "—";
 		}
 	}
 
@@ -224,14 +203,21 @@ public partial class PieceCreator : Control {
 	private void OnSave () {
 		var id = nameField.Text.Trim ();
 		if (string.IsNullOrEmpty (id)) {
-			feedbackLabel.Text = "Name is required.";
-			feedbackLabel.AddThemeColorOverride ("font_color", new Color (1, 0.3f, 0.3f));
+			ShowFeedback ("Name is required.", false);
+			return;
+		}
+
+		if (PieceLibrary.IsBuiltIn (id)) {
+			ShowFeedback ($"Cannot overwrite built-in piece '{id}'.", false);
 			return;
 		}
 
 		var fen = fenField.Text.Trim ();
+		if (fen.Length == 1 && PieceLibrary.IsBuiltInFenChar (fen[0])) {
+			ShowFeedback ($"FEN char '{fen}' is reserved by a built-in piece.", false);
+			return;
+		}
 
-		// Tags.
 		var tags = new List<string> ();
 		if (royalCheck.ButtonPressed) tags.Add ("royal");
 		if (castlePartnerCheck.ButtonPressed) tags.Add ("castle-partner");
@@ -240,7 +226,38 @@ public partial class PieceCreator : Control {
 			if (trimmed.Length > 0) tags.Add (trimmed);
 		}
 
-		// Moves.
+		var moves = CollectMoves ();
+
+		var pieceObj = new Dictionary<string, object> {
+			["id"] = id,
+			["fenChar"] = fen,
+			["tags"] = tags.ToArray (),
+			["moves"] = moves.ToArray (),
+		};
+
+		var json = JsonSerializer.Serialize (pieceObj, new JsonSerializerOptions {
+			WriteIndented = true,
+			PropertyNameCaseInsensitive = true,
+		});
+
+		DirAccess.MakeDirRecursiveAbsolute ("user://pieces");
+		var path = $"user://pieces/{id}.json";
+		using var f = FileAccess.Open (path, FileAccess.ModeFlags.Write);
+		if (f == null) {
+			ShowFeedback ($"Failed to write {path}", false);
+			return;
+		}
+		f.StoreString (json);
+
+		ShowFeedback ($"Saved → {path}", true);
+		GD.Print ($"PieceCreator: saved {path}\n{json}");
+
+		PieceLibrary.Initialize ();
+		PieceValueEstimator.ResetCache ();
+		RefreshCustomPieceList ();
+	}
+
+	private List<Dictionary<string, object>> CollectMoves () {
 		var moves = new List<Dictionary<string, object>> ();
 		foreach (var entry in moveEntries) {
 			var typeName = moveTypeNames[entry.TypeDropdown.Selected];
@@ -257,44 +274,67 @@ public partial class PieceCreator : Control {
 			}
 			moves.Add (dict);
 		}
+		return moves;
+	}
 
-		// Build JSON.
-		var pieceObj = new Dictionary<string, object> {
-			["id"] = id,
-			["fenChar"] = fen,
-			["tags"] = tags.ToArray (),
-			["moves"] = moves.ToArray (),
-		};
+	private void ShowFeedback (string message, bool success) {
+		feedbackLabel.Text = message;
+		feedbackLabel.AddThemeColorOverride ("font_color",
+			success ? new Color (0.4f, 1f, 0.4f) : new Color (1f, 0.35f, 0.35f));
+	}
 
-		var json = JsonSerializer.Serialize (pieceObj, new JsonSerializerOptions {
-			WriteIndented = true,
-			PropertyNameCaseInsensitive = true,
-		});
+	// ==================== CUSTOM PIECE MANAGEMENT ====================
 
-		// Write to user://pieces/.
-		DirAccess.MakeDirRecursiveAbsolute ("user://pieces");
-		var path = $"user://pieces/{id}.json";
-		using var f = FileAccess.Open (path, FileAccess.ModeFlags.Write);
-		if (f == null) {
-			feedbackLabel.Text = $"Failed to write {path}";
-			feedbackLabel.AddThemeColorOverride ("font_color", new Color (1, 0.3f, 0.3f));
+	private void RefreshCustomPieceList () {
+		foreach (var child in customPieceList.GetChildren ()) {
+			customPieceList.RemoveChild (child);
+			((Node) child).QueueFree ();
+		}
+
+		if (!DirAccess.DirExistsAbsolute ("user://pieces")) {
+			customPieceList.AddChild (new Label {
+				Text = "No custom pieces yet.",
+			});
 			return;
 		}
-		f.StoreString (json);
 
-		feedbackLabel.Text = $"Saved → {path}";
-		feedbackLabel.AddThemeColorOverride ("font_color", new Color (0.4f, 1f, 0.4f));
-		GD.Print ($"PieceCreator: saved {path}\n{json}");
+		var files = DirAccess.GetFilesAt ("user://pieces");
+		if (files == null || files.Length == 0) {
+			customPieceList.AddChild (new Label {
+				Text = "No custom pieces yet.",
+			});
+			return;
+		}
+
+		foreach (var file in files) {
+			if (!file.EndsWith (".json", StringComparison.OrdinalIgnoreCase)) continue;
+			var pieceName = file.Replace (".json", "");
+			var row = new HBoxContainer ();
+			row.AddThemeConstantOverride ("separation", 8);
+
+			row.AddChild (new Label { Text = pieceName, SizeFlagsHorizontal = SizeFlags.ExpandFill });
+
+			var delBtn = new Button { Text = "Delete" };
+			delBtn.AddThemeColorOverride ("font_color", new Color (1, 0.35f, 0.35f));
+			var capturedFile = file;
+			delBtn.Pressed += () => DeleteCustomPiece (capturedFile);
+			row.AddChild (delBtn);
+
+			customPieceList.AddChild (row);
+		}
 	}
 
-	// ==================== HELPERS ====================
-
-	private static Label MakeLabel (string text) {
-		return new Label { Text = text };
-	}
-
-	private static Control HSpacer () {
-		return new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+	private void DeleteCustomPiece (string filename) {
+		var path = $"user://pieces/{filename}";
+		var err = DirAccess.RemoveAbsolute (path);
+		if (err == Error.Ok) {
+			ShowFeedback ($"Deleted {filename}", true);
+			PieceLibrary.Initialize ();
+			PieceValueEstimator.ResetCache ();
+		} else {
+			ShowFeedback ($"Failed to delete {filename}", false);
+		}
+		RefreshCustomPieceList ();
 	}
 
 	// Tracks one move row in the editor.
