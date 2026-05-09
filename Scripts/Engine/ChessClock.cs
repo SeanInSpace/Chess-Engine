@@ -25,6 +25,10 @@ public class ChessClock {
 	public void Start () => IsRunning = true;
 	public void Stop () => IsRunning = false;
 
+	private bool wasRunningBeforePause;
+	public void Pause () { wasRunningBeforePause = IsRunning; IsRunning = false; }
+	public void Resume () { if (wasRunningBeforePause) IsRunning = true; }
+
 	// Called every frame with the frame delta.
 	public void Update (double delta) {
 		if (!IsRunning) return;

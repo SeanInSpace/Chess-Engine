@@ -2,63 +2,89 @@ using System;
 using System.Collections.Generic;
 using Godot;
 
-// UI panel shown during Chaos Chess when a player must pick a drawback
-// to impose on both sides. Displays 3 random drawback options as buttons
-// with descriptions. Fires DrawbackChosen when the player picks one.
-public partial class DrawbackSelectionPanel : PanelContainer {
+// Compact drawback selection UI for the side panel. Shows 3 options
+// as stacked cards with a countdown timer. Auto-picks randomly if
+// the timer expires.
+public partial class DrawbackSelectionPanel : VBoxContainer {
 
 	public event Action<Drawback> DrawbackChosen;
 
-	public void Build (List<Drawback> options) {
-		Position = new Vector2 (300, 200);
-		CustomMinimumSize = new Vector2 (400, 0);
+	private Label timerLabel;
+	private double timeRemaining;
+	private List<Drawback> options;
+	private readonly Random rng = new ();
 
-		var vbox = new VBoxContainer ();
-		vbox.AddThemeConstantOverride ("separation", 10);
+	public void Build (List<Drawback> drawbackOptions, double timerSeconds = 15.0) {
+		options = drawbackOptions;
+		timeRemaining = timerSeconds;
+
+		AddThemeConstantOverride ("separation", 4);
 
 		var header = new Label {
-			Text = "Choose a Rule to Impose!",
+			Text = "Choose a Rule!",
 			HorizontalAlignment = HorizontalAlignment.Center,
 		};
-		header.AddThemeFontSizeOverride ("font_size", 20);
-		header.AddThemeColorOverride ("font_color", Colors.White);
-		vbox.AddChild (header);
+		header.AddThemeFontSizeOverride ("font_size", 15);
+		header.AddThemeColorOverride ("font_color", new Color (1f, 0.85f, 0.3f));
+		AddChild (header);
 
-		var subtext = new Label {
-			Text = "This rule applies to BOTH players.",
+		timerLabel = new Label {
 			HorizontalAlignment = HorizontalAlignment.Center,
 		};
-		subtext.AddThemeColorOverride ("font_color", new Color (0.8f, 0.8f, 0.3f));
-		subtext.AddThemeFontSizeOverride ("font_size", 13);
-		vbox.AddChild (subtext);
+		timerLabel.AddThemeFontSizeOverride ("font_size", 13);
+		timerLabel.AddThemeColorOverride ("font_color", new Color (0.9f, 0.4f, 0.4f));
+		UpdateTimerText ();
+		AddChild (timerLabel);
 
-		vbox.AddChild (new HSeparator ());
-
-		foreach (var drawback in options) {
-			var row = new VBoxContainer ();
-
-			var btn = new Button {
-				Text = drawback.Name,
-				CustomMinimumSize = new Vector2 (380, 35),
+		foreach (var drawback in drawbackOptions) {
+			var card = new PanelContainer ();
+			var style = new StyleBoxFlat {
+				BgColor = new Color (0.18f, 0.18f, 0.22f),
+				CornerRadiusTopLeft = 4, CornerRadiusTopRight = 4,
+				CornerRadiusBottomLeft = 4, CornerRadiusBottomRight = 4,
+				ContentMarginLeft = 6, ContentMarginRight = 6,
+				ContentMarginTop = 4, ContentMarginBottom = 4,
 			};
-			btn.AddThemeFontSizeOverride ("font_size", 16);
+			card.AddThemeStyleboxOverride ("panel", style);
+
+			var content = new VBoxContainer ();
+			content.AddThemeConstantOverride ("separation", 2);
+
+			var btn = new Button { Text = drawback.Name };
+			btn.AddThemeFontSizeOverride ("font_size", 13);
 			var captured = drawback;
 			btn.Pressed += () => DrawbackChosen?.Invoke (captured);
-			row.AddChild (btn);
+			content.AddChild (btn);
 
+			string duration = drawback.IsPermanent ? "permanent"
+				: drawback.RemainingTurns == 0 ? "instant"
+				: $"{drawback.RemainingTurns} turns";
 			var desc = new Label {
-				Text = $"  {drawback.Description}" +
-					   (drawback.IsPermanent ? " (permanent)" :
-						drawback.RemainingTurns == 0 ? " (instant)" :
-						$" ({drawback.RemainingTurns} turns)"),
+				Text = $"{drawback.Description} ({duration})",
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
 			};
-			desc.AddThemeColorOverride ("font_color", new Color (0.65f, 0.65f, 0.65f));
-			desc.AddThemeFontSizeOverride ("font_size", 12);
-			row.AddChild (desc);
+			desc.AddThemeColorOverride ("font_color", new Color (0.6f, 0.6f, 0.6f));
+			desc.AddThemeFontSizeOverride ("font_size", 11);
+			content.AddChild (desc);
 
-			vbox.AddChild (row);
+			card.AddChild (content);
+			AddChild (card);
 		}
+	}
 
-		AddChild (vbox);
+	public override void _Process (double delta) {
+		if (timeRemaining <= 0) return;
+		timeRemaining -= delta;
+		UpdateTimerText ();
+
+		if (timeRemaining <= 0 && options != null && options.Count > 0) {
+			var pick = options[rng.Next (options.Count)];
+			DrawbackChosen?.Invoke (pick);
+		}
+	}
+
+	private void UpdateTimerText () {
+		int secs = Math.Max (0, (int) Math.Ceiling (timeRemaining));
+		timerLabel.Text = $"Time: {secs}s";
 	}
 }

@@ -2,16 +2,17 @@ using System;
 using System.Runtime.InteropServices;
 using Godot;
 
-// Autoload singleton that initializes Steam via direct P/Invoke to the
-// SDK 1.64 flat API, pumps callbacks via manual dispatch, and provides
-// interface pointers for the subsystems SteamTransport needs.
+// Autoload singleton for Steam integration. Initialization is lazy —
+// Steam is only initialized when EnsureInitialized() is called (typically
+// when the user selects Steam transport in the lobby). This prevents
+// crashes from DLL version mismatches or missing DLLs on startup.
 public partial class SteamManager : Node {
 	public static SteamManager Instance { get; private set; }
 	public bool Initialized { get; private set; }
+	public bool InitAttempted { get; private set; }
 
-	private const uint AppId = 480; // Spacewar; replace for production
+	private const uint AppId = 480;
 
-	// Cached interface pointers (obtained once after init).
 	public IntPtr User { get; private set; }
 	public IntPtr Friends { get; private set; }
 	public IntPtr Matchmaking { get; private set; }
@@ -21,51 +22,71 @@ public partial class SteamManager : Node {
 
 	private int hPipe;
 
-	// Callback dispatch event — SteamTransport subscribes to this.
-	public event Action<int, IntPtr, int> OnCallback; // iCallback, data, size
+	public event Action<int, IntPtr, int> OnCallback;
 
 	public override void _EnterTree () {
 		Instance = this;
 	}
 
 	public override void _Ready () {
+		if (!EnsureInitialized ())
+			GD.Print ("Steam: not available. Online features will use Direct Connect.");
+	}
+
+	// Returns true if Steam is ready. Safe to call multiple times.
+	public bool EnsureInitialized () {
+		if (Initialized) return true;
+		if (InitAttempted) return false;
+		InitAttempted = true;
+
 		try {
-			// Skip RestartAppIfNecessary — it kills the process when not
-			// launched through Steam, which breaks "Add Non-Steam Game" and
-			// editor testing. The steam_appid.txt file handles app identity.
-			int result = SteamNative.InitFlat (IntPtr.Zero);
-			if (result != 0) {
-				GD.Print ($"Steam init failed (code {result}). Direct Connect only.");
-				return;
-			}
-
-			// Switch to manual callback dispatch so we can route events.
-			SteamNative.ManualDispatch_Init ();
-			hPipe = SteamNative.GetHSteamPipe ();
-			int hUser = SteamNative.GetHSteamUser ();
-
-			// Obtain interface pointers.
-			User = SteamNative.FindOrCreateUserInterface (hUser, "SteamUser023");
-			Friends = SteamNative.FindOrCreateUserInterface (hUser, "SteamFriends017");
-			Matchmaking = SteamNative.FindOrCreateUserInterface (hUser, "SteamMatchMaking009");
-			NetworkingSockets = SteamNative.FindOrCreateUserInterface (hUser, "SteamNetworkingSockets012");
-
-			if (User == IntPtr.Zero || Matchmaking == IntPtr.Zero || NetworkingSockets == IntPtr.Zero) {
-				GD.PrintErr ("Steam: failed to obtain one or more interface pointers.");
-				SteamNative.Shutdown ();
-				return;
-			}
-
-			SteamId = SteamNative.ISteamUser_GetSteamID (User);
-			var namePtr = SteamNative.ISteamFriends_GetPersonaName (Friends);
-			PersonaName = namePtr != IntPtr.Zero ? Marshal.PtrToStringUTF8 (namePtr) : "Unknown";
-
-			Initialized = true;
-			GD.Print ($"Steam initialized. User: {PersonaName} (ID: {SteamId})");
+			return DoInit ();
+		} catch (DllNotFoundException) {
+			GD.Print ("Steam: steam_api64.dll not found. Direct Connect only.");
+			return false;
+		} catch (EntryPointNotFoundException e) {
+			GD.Print ($"Steam: API entry point missing ({e.Message}). DLL version mismatch?");
+			return false;
 		} catch (Exception e) {
-			GD.Print ($"Steam not available: {e.Message}");
-			Initialized = false;
+			GD.Print ($"Steam: init error — {e.Message}");
+			return false;
 		}
+	}
+
+	private bool DoInit () {
+		// NOTE: Do NOT call RestartAppIfNecessary here. It causes an exit
+		// loop for non-Steam games because steam_appid.txt may not be in
+		// Steam's working directory. Add it back only with a real App ID.
+
+		GD.Print ($"Steam: init from {System.IO.Directory.GetCurrentDirectory ()}");
+		int result = SteamNative.InitFlat (IntPtr.Zero);
+		if (result != 0) {
+			GD.Print ($"Steam: InitFlat returned {result}. Direct Connect only.");
+			return false;
+		}
+
+		SteamNative.ManualDispatch_Init ();
+		hPipe = SteamNative.GetHSteamPipe ();
+		int hUser = SteamNative.GetHSteamUser ();
+
+		User = SteamNative.FindOrCreateUserInterface (hUser, "SteamUser023");
+		Friends = SteamNative.FindOrCreateUserInterface (hUser, "SteamFriends017");
+		Matchmaking = SteamNative.FindOrCreateUserInterface (hUser, "SteamMatchMaking009");
+		NetworkingSockets = SteamNative.FindOrCreateUserInterface (hUser, "SteamNetworkingSockets012");
+
+		if (User == IntPtr.Zero || Matchmaking == IntPtr.Zero || NetworkingSockets == IntPtr.Zero) {
+			GD.PrintErr ("Steam: failed to obtain interface pointers.");
+			SteamNative.Shutdown ();
+			return false;
+		}
+
+		SteamId = SteamNative.ISteamUser_GetSteamID (User);
+		var namePtr = SteamNative.ISteamFriends_GetPersonaName (Friends);
+		PersonaName = namePtr != IntPtr.Zero ? Marshal.PtrToStringUTF8 (namePtr) : "Unknown";
+
+		Initialized = true;
+		GD.Print ($"Steam initialized. User: {PersonaName} (ID: {SteamId})");
+		return true;
 	}
 
 	public override void _Process (double delta) {

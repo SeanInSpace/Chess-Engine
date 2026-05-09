@@ -75,9 +75,21 @@ public static class Rules {
 		var filtered = Variant?.FilterCandidates (board, side, candidates);
 		var source = filtered != null ? filtered.ToList () : candidates;
 
+		var legalMoves = new List<MoveAction> ();
 		foreach (var action in source) {
-			if (IsLegal (board, action, side)) yield return action;
+			if (IsLegal (board, action, side)) legalMoves.Add (action);
 		}
+
+		// If drawback filtering left 0 legal moves but unfiltered candidates
+		// have legal moves, relax the drawback — it must never cause false
+		// checkmate or stalemate on its own.
+		if (legalMoves.Count == 0 && filtered != null) {
+			foreach (var action in candidates) {
+				if (IsLegal (board, action, side)) legalMoves.Add (action);
+			}
+		}
+
+		foreach (var action in legalMoves) yield return action;
 
 		if (Variant != null) {
 			foreach (var extra in Variant.ExtraMoves (board, side)) {

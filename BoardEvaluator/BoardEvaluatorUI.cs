@@ -3,13 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 
-// Standalone board evaluator / position editor. Lets users paste a FEN,
-// view the board, see material counts, and run the AI search to find the
-// best move and evaluation score.
 public partial class BoardEvaluatorUI : Control {
-
-	private const int SquareSize = 34;
-	private const float PieceScale = 0.12f;
 
 	private LineEdit fenInput;
 	private Label whiteEvalLabel;
@@ -17,14 +11,36 @@ public partial class BoardEvaluatorUI : Control {
 	private Label statusLabel;
 	private RichTextLabel materialLabel;
 	private Label bestMoveLabel;
-	private Node2D boardRoot;
+	private GridContainer boardGrid;
+	private HBoxContainer paletteRow;
+	private OptionButton sideDropdown;
 
 	private BoardState board;
-	private readonly List<Node2D> pieceNodes = new ();
+	private readonly Panel[] squares = new Panel[64];
+	private readonly TextureRect[] pieceSprites = new TextureRect[64];
+
+	// Palette state: which piece type + color is selected for placement.
+	private string selectedPieceId;
+	private PieceColor selectedPieceColor;
+	private bool eraserMode;
+
+	// Drag state.
+	private int dragFromIndex = -1;
+	private TextureRect dragGhost;
+
+	private Color lightColor = new Color (0.85f, 0.75f, 0.58f);
+	private Color darkColor = new Color (0.55f, 0.44f, 0.34f);
+	private Color highlightColor = new Color (0.4f, 0.7f, 0.9f, 0.5f);
 
 	public override void _Ready () {
 		if (!PieceLibrary.IsInitialized) PieceLibrary.Initialize ();
 		Rules.Variant = null;
+
+		var config = GetNodeOrNull<GameConfig> ("/root/GameConfig");
+		if (config != null) {
+			lightColor = config.LightSquareColor;
+			darkColor = config.DarkSquareColor;
+		}
 
 		fenInput = GetNode<LineEdit> ("%FenInput");
 		whiteEvalLabel = GetNode<Label> ("%WhiteEvalLabel");
@@ -32,37 +48,219 @@ public partial class BoardEvaluatorUI : Control {
 		statusLabel = GetNode<Label> ("%StatusLabel");
 		materialLabel = GetNode<RichTextLabel> ("%MaterialLabel");
 		bestMoveLabel = GetNode<Label> ("%BestMoveLabel");
-		boardRoot = GetNode<Node2D> ("%BoardRoot");
+		boardGrid = GetNode<GridContainer> ("%BoardGrid");
+		paletteRow = GetNode<HBoxContainer> ("%PaletteRow");
+		sideDropdown = GetNode<OptionButton> ("%SideDropdown");
 
 		GetNode<Button> ("%BackButton").Pressed += () =>
 			GetTree ().ChangeSceneToFile ("res://Main/Main Menu.tscn");
 		GetNode<Button> ("%LoadButton").Pressed += OnLoad;
 		GetNode<Button> ("%AnalyzeButton").Pressed += OnAnalyze;
+		GetNode<Button> ("%VsHumanBtn").Pressed += () => StartGame (GameConfig.GameMode.LocalHuman);
+		GetNode<Button> ("%VsAIBtn").Pressed += () => StartGame (GameConfig.GameMode.LocalAI);
 
-		// Build "Play from here" buttons.
-		BuildPlayButtons ();
+		sideDropdown.AddItem ("White", 0);
+		sideDropdown.AddItem ("Black", 1);
+		sideDropdown.ItemSelected += idx => {
+			if (board != null) {
+				board.SideToMove = idx == 0 ? PieceColor.White : PieceColor.Black;
+				SyncFenFromBoard ();
+			}
+		};
 
-		DrawBoard ();
+		BuildBoardGrid ();
+		BuildPalette ();
 		OnLoad ();
 	}
 
-	private void DrawBoard () {
-		Color light = new Color (0.95f, 0.84f, 0.67f);
-		Color dark = new Color (0.58f, 0.48f, 0.37f);
-		var config = GetNodeOrNull<GameConfig> ("/root/GameConfig");
-		if (config != null) { light = config.LightSquareColor; dark = config.DarkSquareColor; }
+	// ==================== BOARD GRID ====================
 
-		for (int x = 0; x < 8; x++) {
-			for (int y = 0; y < 8; y++) {
-				var sq = new ColorRect {
-					Size = new Vector2 (SquareSize, SquareSize),
-					Color = ((x + y) % 2 == 0) ? light : dark,
-					Position = new Vector2 (x * SquareSize, (7 - y) * SquareSize),
+	private void BuildBoardGrid () {
+		for (int rank = 7; rank >= 0; rank--) {
+			for (int file = 0; file < 8; file++) {
+				int idx = rank * 8 + file;
+				var panel = new Panel {
+					CustomMinimumSize = new Vector2 (1, 1),
+					SizeFlagsHorizontal = SizeFlags.ExpandFill,
+					SizeFlagsVertical = SizeFlags.ExpandFill,
 				};
-				boardRoot.AddChild (sq);
+
+				var style = new StyleBoxFlat {
+					BgColor = ((file + rank) % 2 == 0) ? darkColor : lightColor,
+				};
+				panel.AddThemeStyleboxOverride ("panel", style);
+
+				var sprite = new TextureRect {
+					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+					AnchorsPreset = (int) LayoutPreset.FullRect,
+					MouseFilter = MouseFilterEnum.Ignore,
+				};
+				panel.AddChild (sprite);
+
+				int capturedIdx = idx;
+				panel.GuiInput += ev => OnSquareInput (ev, capturedIdx);
+
+				boardGrid.AddChild (panel);
+				squares[idx] = panel;
+				pieceSprites[idx] = sprite;
 			}
 		}
 	}
+
+	// ==================== PALETTE ====================
+
+	private void BuildPalette () {
+		var pieces = new[] { "King", "Queen", "Rook", "Bishop", "Knight", "Pawn" };
+
+		foreach (var color in new[] { PieceColor.White, PieceColor.Black }) {
+			foreach (var id in pieces) {
+				var btn = new Button {
+					CustomMinimumSize = new Vector2 (30, 30),
+					SizeFlagsHorizontal = SizeFlags.ExpandFill,
+					TooltipText = $"{color} {id}",
+				};
+				var texPath = $"res://Assets/Pieces/ChessPieces/{color}{id}.png";
+				if (ResourceLoader.Exists (texPath)) {
+					var icon = ResourceLoader.Load<Texture2D> (texPath);
+					btn.Icon = icon;
+					btn.ExpandIcon = true;
+				} else {
+					btn.Text = id[0].ToString ();
+				}
+
+				var capturedId = id;
+				var capturedColor = color;
+				btn.Pressed += () => {
+					selectedPieceId = capturedId;
+					selectedPieceColor = capturedColor;
+					eraserMode = false;
+				};
+				paletteRow.AddChild (btn);
+			}
+			if (color == PieceColor.White) {
+				var sep = new VSeparator ();
+				paletteRow.AddChild (sep);
+			}
+		}
+
+		paletteRow.AddChild (new VSeparator ());
+
+		var eraserBtn = new Button { Text = "X", TooltipText = "Eraser", CustomMinimumSize = new Vector2 (30, 30) };
+		eraserBtn.Pressed += () => { eraserMode = true; selectedPieceId = null; };
+		paletteRow.AddChild (eraserBtn);
+
+		var clearBtn = new Button { Text = "Clear", TooltipText = "Clear board", CustomMinimumSize = new Vector2 (50, 30) };
+		clearBtn.Pressed += () => {
+			board = new BoardState ();
+			RefreshBoard ();
+			SyncFenFromBoard ();
+		};
+		paletteRow.AddChild (clearBtn);
+
+		var resetBtn = new Button { Text = "Reset", TooltipText = "Starting position", CustomMinimumSize = new Vector2 (50, 30) };
+		resetBtn.Pressed += () => {
+			fenInput.Text = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+			OnLoad ();
+		};
+		paletteRow.AddChild (resetBtn);
+	}
+
+	// ==================== SQUARE INPUT ====================
+
+	private void OnSquareInput (InputEvent ev, int idx) {
+		int file = idx % 8;
+		int rank = idx / 8;
+		var pos = new Position (file, rank);
+
+		if (ev is InputEventMouseButton mb && mb.Pressed) {
+			if (mb.ButtonIndex == MouseButton.Right) {
+				// Right-click removes piece.
+				board.SetPiece (pos, null);
+				RefreshBoard ();
+				SyncFenFromBoard ();
+				return;
+			}
+
+			if (mb.ButtonIndex == MouseButton.Left) {
+				var existing = board.GetPiece (pos);
+				if (existing != null && !eraserMode && selectedPieceId == null) {
+					// Start drag.
+					dragFromIndex = idx;
+					return;
+				}
+
+				// Place or erase.
+				if (eraserMode) {
+					board.SetPiece (pos, null);
+				} else if (selectedPieceId != null) {
+					var piece = PieceLibrary.Instantiate (selectedPieceId, selectedPieceColor, pos);
+					board.SetPiece (pos, piece);
+				}
+				RefreshBoard ();
+				SyncFenFromBoard ();
+			}
+		}
+
+		if (ev is InputEventMouseButton mbUp && !mbUp.Pressed && mbUp.ButtonIndex == MouseButton.Left) {
+			if (dragFromIndex >= 0) {
+				int fromFile = dragFromIndex % 8;
+				int fromRank = dragFromIndex / 8;
+				var fromPos = new Position (fromFile, fromRank);
+
+				if (idx != dragFromIndex) {
+					var piece = board.GetPiece (fromPos);
+					if (piece != null) {
+						board.SetPiece (fromPos, null);
+						board.SetPiece (pos, null);
+						var moved = PieceLibrary.Instantiate (piece.Id, piece.Color, pos);
+						board.SetPiece (pos, moved);
+					}
+				}
+
+				dragFromIndex = -1;
+				RemoveDragGhost ();
+				RefreshBoard ();
+				SyncFenFromBoard ();
+			}
+		}
+
+		if (ev is InputEventMouseMotion && dragFromIndex >= 0) {
+			UpdateDragGhost (((InputEventMouseMotion) ev).GlobalPosition);
+		}
+	}
+
+	private void UpdateDragGhost (Vector2 globalPos) {
+		if (dragGhost == null) {
+			int fromFile = dragFromIndex % 8;
+			int fromRank = dragFromIndex / 8;
+			var piece = board.GetPiece (new Position (fromFile, fromRank));
+			if (piece == null) return;
+
+			dragGhost = new TextureRect {
+				ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+				StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+				Size = new Vector2 (40, 40),
+				MouseFilter = MouseFilterEnum.Ignore,
+				ZIndex = 10,
+			};
+			var texPath = $"res://Assets/Pieces/ChessPieces/{piece.Color}{piece.Id}.png";
+			if (ResourceLoader.Exists (texPath))
+				dragGhost.Texture = ResourceLoader.Load<Texture2D> (texPath);
+			AddChild (dragGhost);
+		}
+		dragGhost.GlobalPosition = globalPos - new Vector2 (20, 20);
+	}
+
+	private void RemoveDragGhost () {
+		if (dragGhost != null) {
+			RemoveChild (dragGhost);
+			dragGhost.QueueFree ();
+			dragGhost = null;
+		}
+	}
+
+	// ==================== BOARD SYNC ====================
 
 	private void OnLoad () {
 		var fen = fenInput.Text.Trim ();
@@ -75,30 +273,37 @@ public partial class BoardEvaluatorUI : Control {
 			return;
 		}
 
-		RebuildPieceViews ();
+		sideDropdown.Selected = board.SideToMove == PieceColor.White ? 0 : 1;
+		RefreshBoard ();
 		UpdateEvaluation ();
 		bestMoveLabel.Text = "—";
 	}
 
-	private void RebuildPieceViews () {
-		foreach (var node in pieceNodes) {
-			boardRoot.RemoveChild (node);
-			node.QueueFree ();
-		}
-		pieceNodes.Clear ();
-
-		foreach (var piece in board.AllPieces ()) {
-			var view = new PieceView ();
-			view.Bind (piece);
-			view.Scale = new Vector2 (PieceScale, PieceScale);
-			view.Position = new Vector2 (
-				piece.Position.X * SquareSize + SquareSize / 2,
-				(7 - piece.Position.Y) * SquareSize + SquareSize / 2);
-			view.ZIndex = 2;
-			boardRoot.AddChild (view);
-			pieceNodes.Add (view);
+	private void RefreshBoard () {
+		for (int rank = 7; rank >= 0; rank--) {
+			for (int file = 0; file < 8; file++) {
+				int idx = rank * 8 + file;
+				var piece = board?.GetPiece (file, rank);
+				if (piece != null) {
+					var texPath = $"res://Assets/Pieces/ChessPieces/{piece.Color}{piece.Id}.png";
+					if (ResourceLoader.Exists (texPath))
+						pieceSprites[idx].Texture = ResourceLoader.Load<Texture2D> (texPath);
+					else
+						pieceSprites[idx].Texture = null;
+				} else {
+					pieceSprites[idx].Texture = null;
+				}
+			}
 		}
 	}
+
+	private void SyncFenFromBoard () {
+		if (board == null) return;
+		fenInput.Text = FenExport.ToFen (board);
+		UpdateEvaluation ();
+	}
+
+	// ==================== EVALUATION ====================
 
 	private void UpdateEvaluation () {
 		if (board == null) return;
@@ -117,79 +322,37 @@ public partial class BoardEvaluatorUI : Control {
 	private void UpdateMaterial () {
 		var whitePieces = new Dictionary<string, int> ();
 		var blackPieces = new Dictionary<string, int> ();
-		int whiteMaterial = 0, blackMaterial = 0;
+		int whiteMat = 0, blackMat = 0;
 
 		foreach (var piece in board.AllPieces ()) {
 			var dict = piece.Color == PieceColor.White ? whitePieces : blackPieces;
-			dict.TryGetValue (piece.Id, out int count);
-			dict[piece.Id] = count + 1;
-			if (piece.Color == PieceColor.White)
-				whiteMaterial += piece.Value;
-			else
-				blackMaterial += piece.Value;
+			dict.TryGetValue (piece.Id, out int c);
+			dict[piece.Id] = c + 1;
+			if (piece.Color == PieceColor.White) whiteMat += piece.Value;
+			else blackMat += piece.Value;
 		}
 
-		var text = $"[b]White[/b] ({whiteMaterial / 100f:F1}): ";
+		var text = $"[b]White[/b] ({whiteMat / 100f:F1}): ";
 		text += string.Join (", ", whitePieces.Select (kv => $"{kv.Value}x {kv.Key}"));
-		text += $"\n[b]Black[/b] ({blackMaterial / 100f:F1}): ";
+		text += $"\n[b]Black[/b] ({blackMat / 100f:F1}): ";
 		text += string.Join (", ", blackPieces.Select (kv => $"{kv.Value}x {kv.Key}"));
-
-		int diff = whiteMaterial - blackMaterial;
-		if (diff != 0) {
-			string advantage = diff > 0 ? "White" : "Black";
-			text += $"\n\n[b]Advantage:[/b] {advantage} +{Math.Abs (diff) / 100f:F1}";
-		}
-
+		int diff = whiteMat - blackMat;
+		if (diff != 0)
+			text += $"\n[b]Advantage:[/b] {(diff > 0 ? "White" : "Black")} +{Math.Abs (diff) / 100f:F1}";
 		materialLabel.Text = text;
 	}
 
 	private void OnAnalyze () {
 		if (board == null) return;
-
 		bestMoveLabel.Text = "Thinking...";
-
-		// Run depth-3 search.
 		var (move, score) = Search.FindBest (board, board.SideToMove, 3);
-		if (move == null) {
-			bestMoveLabel.Text = "No legal moves.";
-			return;
-		}
-
-		string from = SquareToAlg (move.From);
-		string to = SquareToAlg (move.To);
-		bestMoveLabel.Text = $"{from}{to}  ({FormatEval (score)})";
-	}
-
-	private void BuildPlayButtons () {
-		var analyzeBtn = GetNode<Button> ("%AnalyzeButton");
-		var parent = analyzeBtn.GetParent () as VBoxContainer;
-		if (parent == null) return;
-
-		parent.AddChild (new HSeparator ());
-
-		var playHeader = new Label { Text = "Play from this position" };
-		playHeader.AddThemeFontSizeOverride ("font_size", 18);
-		playHeader.AddThemeColorOverride ("font_color", new Color (0.85f, 0.85f, 0.85f));
-		parent.AddChild (playHeader);
-
-		var btnRow = new HBoxContainer ();
-		btnRow.AddThemeConstantOverride ("separation", 8);
-
-		var vsHumanBtn = new Button { Text = "vs Human", CustomMinimumSize = new Vector2 (0, 35) };
-		vsHumanBtn.Pressed += () => StartGame (GameConfig.GameMode.LocalHuman);
-		btnRow.AddChild (vsHumanBtn);
-
-		var vsAIBtn = new Button { Text = "vs AI", CustomMinimumSize = new Vector2 (0, 35) };
-		vsAIBtn.Pressed += () => StartGame (GameConfig.GameMode.LocalAI);
-		btnRow.AddChild (vsAIBtn);
-
-		parent.AddChild (btnRow);
+		if (move == null) { bestMoveLabel.Text = "No legal moves."; return; }
+		bestMoveLabel.Text = $"{SquareToAlg (move.From)}{SquareToAlg (move.To)}  ({FormatEval (score)})";
 	}
 
 	private void StartGame (GameConfig.GameMode mode) {
 		var fen = fenInput.Text.Trim ();
 		if (string.IsNullOrEmpty (fen)) return;
-
 		var config = GetNode<GameConfig> ("/root/GameConfig");
 		config.Reset ();
 		config.Mode = mode;
@@ -200,12 +363,10 @@ public partial class BoardEvaluatorUI : Control {
 	}
 
 	private static string FormatEval (int cp) {
-		float pawns = cp / 100f;
-		string sign = pawns >= 0 ? "+" : "";
-		return $"{sign}{pawns:F2}";
+		float p = cp / 100f;
+		return $"{(p >= 0 ? "+" : "")}{p:F2}";
 	}
 
-	private static string SquareToAlg (Position pos) {
-		return $"{(char) ('a' + pos.X)}{pos.Y + 1}";
-	}
+	private static string SquareToAlg (Position pos) =>
+		$"{(char) ('a' + pos.X)}{pos.Y + 1}";
 }

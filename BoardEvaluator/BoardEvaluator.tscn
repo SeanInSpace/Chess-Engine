@@ -27,31 +27,31 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 15
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 15
+theme_override_constants/margin_left = 15
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 15
+theme_override_constants/margin_bottom = 10
 
 [node name="Columns" type="HBoxContainer" parent="Margin"]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/separation = 20
+theme_override_constants/separation = 15
 
 [node name="LeftPanel" type="VBoxContainer" parent="Margin/Columns"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.5
-theme_override_constants/separation = 10
+size_flags_stretch_ratio = 2.0
+theme_override_constants/separation = 8
 
 [node name="Header" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]
 layout_mode = 2
 
 [node name="Title" type="Label" parent="Margin/Columns/LeftPanel/Header"]
 layout_mode = 2
-theme_override_font_sizes/font_size = 24
+theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(1, 1, 1, 1)
-text = "Board Evaluator"
+text = "Board Editor"
 
 [node name="Spacer" type="Control" parent="Margin/Columns/LeftPanel/Header"]
 layout_mode = 2
@@ -64,7 +64,7 @@ text = "Back to Menu"
 
 [node name="FenRow" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 6
 
 [node name="FenLabel" type="Label" parent="Margin/Columns/LeftPanel/FenRow"]
 layout_mode = 2
@@ -82,91 +82,142 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Load"
 
-[node name="Sep1" type="HSeparator" parent="Margin/Columns/LeftPanel"]
-layout_mode = 2
-
-[node name="BoardContainer" type="SubViewportContainer" parent="Margin/Columns/LeftPanel"]
-unique_name_in_owner = true
+[node name="BoardAspect" type="AspectRatioContainer" parent="Margin/Columns/LeftPanel"]
 layout_mode = 2
 size_flags_vertical = 3
-stretch = true
 
-[node name="SubViewport" type="SubViewport" parent="Margin/Columns/LeftPanel/BoardContainer"]
-size = Vector2i(272, 272)
-
-[node name="BoardRoot" type="Node2D" parent="Margin/Columns/LeftPanel/BoardContainer/SubViewport"]
+[node name="BoardGrid" type="GridContainer" parent="Margin/Columns/LeftPanel/BoardAspect"]
 unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+columns = 8
+
+[node name="PaletteRow" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="SideToMoveRow" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="SideLabel" type="Label" parent="Margin/Columns/LeftPanel/SideToMoveRow"]
+layout_mode = 2
+text = "Side to move:"
+
+[node name="SideDropdown" type="OptionButton" parent="Margin/Columns/LeftPanel/SideToMoveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
 
 [node name="RightPanel" type="VBoxContainer" parent="Margin/Columns"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 10
+theme_override_constants/separation = 8
 
-[node name="EvalHeader" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="ScrollContainer" type="ScrollContainer" parent="Margin/Columns/RightPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="EvalContent" type="VBoxContainer" parent="Margin/Columns/RightPanel/ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="EvalHeader" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
 text = "Evaluation"
 
-[node name="Sep2" type="HSeparator" parent="Margin/Columns/RightPanel"]
+[node name="Sep2" type="HSeparator" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 
-[node name="WhiteEvalLabel" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="WhiteEvalLabel" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(1, 1, 1, 1)
 text = "White: —"
 
-[node name="BlackEvalLabel" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="BlackEvalLabel" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
 text = "Black: —"
 
-[node name="Sep3" type="HSeparator" parent="Margin/Columns/RightPanel"]
+[node name="Sep3" type="HSeparator" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 
-[node name="StatusLabel" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="StatusLabel" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 text = "Status: —"
 
-[node name="Sep4" type="HSeparator" parent="Margin/Columns/RightPanel"]
+[node name="Sep4" type="HSeparator" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 
-[node name="PieceListHeader" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="MaterialHeader" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
 text = "Material"
 
-[node name="MaterialLabel" type="RichTextLabel" parent="Margin/Columns/RightPanel"]
+[node name="MaterialLabel" type="RichTextLabel" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_vertical = 3
+custom_minimum_size = Vector2(0, 80)
 bbcode_enabled = true
-theme_override_font_sizes/normal_font_size = 14
+fit_content = true
+theme_override_font_sizes/normal_font_size = 13
 
-[node name="Sep5" type="HSeparator" parent="Margin/Columns/RightPanel"]
+[node name="Sep5" type="HSeparator" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 
-[node name="BestMoveHeader" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="BestMoveHeader" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
 text = "Best Move (depth 3)"
 
-[node name="BestMoveLabel" type="Label" parent="Margin/Columns/RightPanel"]
+[node name="BestMoveLabel" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 15
 text = "—"
 
-[node name="AnalyzeButton" type="Button" parent="Margin/Columns/RightPanel"]
+[node name="AnalyzeButton" type="Button" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 35)
+custom_minimum_size = Vector2(0, 32)
 text = "Analyze Position"
+
+[node name="Sep6" type="HSeparator" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
+layout_mode = 2
+
+[node name="PlayHeader" type="Label" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Play from this position"
+
+[node name="PlayRow" type="HBoxContainer" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="VsHumanBtn" type="Button" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+size_flags_horizontal = 3
+text = "vs Human"
+
+[node name="VsAIBtn" type="Button" parent="Margin/Columns/RightPanel/ScrollContainer/EvalContent/PlayRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 32)
+size_flags_horizontal = 3
+text = "vs AI"

@@ -95,11 +95,10 @@ public partial class Lobby : Control {
 	}
 
 	private void PopulateDropdowns () {
-		bool steamOk = SteamManager.Instance?.Initialized ?? false;
-		transportDropdown.AddItem ("Steam" + (steamOk ? "" : " (unavailable)"), 0);
+		// Steam isn't initialized until the user tries to use it.
+		transportDropdown.AddItem ("Steam", 0);
 		transportDropdown.AddItem ("Direct Connect (ENet)", 1);
-		transportDropdown.Selected = steamOk ? 0 : 1;
-		transportDropdown.SetItemDisabled (0, !steamOk);
+		transportDropdown.Selected = 0;
 
 		colorDropdown.AddItem ("White", 0);
 		colorDropdown.AddItem ("Black", 1);
@@ -149,6 +148,11 @@ public partial class Lobby : Control {
 
 		bool useSteam = transportDropdown.Selected == 0;
 		int port = (int) portField.Value;
+
+		if (useSteam && !(SteamManager.Instance?.EnsureInitialized () ?? false)) {
+			statusLabel.Text = "Steam is not available. Use Direct Connect instead.";
+			return;
+		}
 
 		ITransport transport;
 		if (useSteam) {
@@ -282,7 +286,7 @@ public partial class Lobby : Control {
 		ITransport transport;
 
 		if (LobbyCode.IsSteamCode (code)) {
-			if (!(SteamManager.Instance?.Initialized ?? false)) {
+			if (!(SteamManager.Instance?.EnsureInitialized () ?? false)) {
 				statusLabel.Text = "Steam not available. Use an E- code.";
 				return;
 			}

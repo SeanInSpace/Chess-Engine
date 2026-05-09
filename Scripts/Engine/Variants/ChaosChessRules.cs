@@ -44,16 +44,20 @@ public class ChaosChessRules : IVariantRules {
 
 	public GameStatus? CheckStatus (BoardState board) => null;
 
-	public void OnMoveApplied (BoardState board, MoveAction action, PieceColor sideJustMoved) {
-		if (sideJustMoved == PieceColor.Black) {
-			foreach (var db in ActiveDrawbacks) db.Tick ();
-			ActiveDrawbacks.RemoveAll (db => db.IsExpired);
-			TurnsSinceLastSelection++;
-			if (TurnsSinceLastSelection >= Interval) SelectionDue = true;
-		}
-	}
-
+	// NOTE: OnMoveApplied/OnMoveUndoing run during hypothetical analysis
+	// (legal move checks, AI search). Turn counting and drawback ticking
+	// must NOT happen here — they're handled by AdvanceTurn() which
+	// ChessEngine calls only for real game moves.
+	public void OnMoveApplied (BoardState board, MoveAction action, PieceColor sideJustMoved) { }
 	public void OnMoveUndoing (BoardState board, MoveAction action, PieceColor sideJustMoved) { }
+
+	// Called by ChessEngine.CompleteMove for real game moves only.
+	public void AdvanceTurn () {
+		foreach (var db in ActiveDrawbacks) db.Tick ();
+		ActiveDrawbacks.RemoveAll (db => db.IsExpired);
+		TurnsSinceLastSelection++;
+		if (TurnsSinceLastSelection >= Interval) SelectionDue = true;
+	}
 
 	public void ApplyDrawback (Drawback drawback, BoardState board) {
 		drawback.OnApplied (board);

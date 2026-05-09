@@ -109,6 +109,12 @@ public partial class ChessEngine : Node2D {
 
 		// Set up the variant rules.
 		Rules.Variant = VariantFactory.Create (config.Variant);
+		GD.Print ($"[Variant] config='{config.Variant}' created={Rules.Variant.Id}");
+		if (Rules.Variant is ChaosChessRules chaosInit) {
+			chaosInit.Interval = config.ChaosInterval;
+			chaosInit.DefaultTimer = config.ChaosTimerLength;
+			GD.Print ($"[Chaos] interval={chaosInit.Interval} timer={chaosInit.DefaultTimer}");
+		}
 		if (Rules.Variant.StartingFen != null) startingFEN = Rules.Variant.StartingFen;
 
 		AddChild (new ChessBoard ());
@@ -182,7 +188,7 @@ public partial class ChessEngine : Node2D {
 			}
 		}
 
-		if (clock != null && !gameOver) {
+		if (clock != null && !gameOver && !awaitingDrawbackSelection) {
 			clock.Update (delta);
 			UpdateClockDisplay ();
 
@@ -291,6 +297,16 @@ public partial class ChessEngine : Node2D {
 	// ====================== MOVE EXECUTION ======================
 
 	private void ExecuteMove (MoveAction action) {
+		// Defensive: if this move captures a royal piece, the game should
+		// have ended at checkmate. End it now as a safety net.
+		foreach (var removed in action.Removals) {
+			if (removed.HasTag ("royal")) {
+				GD.PrintErr ($"[BUG] King captured! {action.From}→{action.To} by {board.SideToMove}. This should not happen.");
+				EndGame ($"{board.SideToMove} wins — king captured.", GameStatus.Checkmate);
+				return;
+			}
+		}
+
 		var sideJustMoved = board.SideToMove;
 		ApplyAction (action);
 		Rules.Variant?.OnMoveApplied (board, action, sideJustMoved);
@@ -337,12 +353,19 @@ public partial class ChessEngine : Node2D {
 		selectedPiecePosition = null;
 		SendMoveToNetwork (action);
 
-		// Chaos Chess: check if drawback selection is due.
-		if (Rules.Variant is ChaosChessRules chaos && chaos.SelectionDue && !gameOver) {
-			awaitingDrawbackSelection = true;
-			ShowDrawbackSelection (chaos);
-			if (isAIGame && board.SideToMove == aiColor) {
-				MakeAIDrawbackSelection (chaos);
+		// Chaos Chess: advance turn counter after Black's move (= 1 full turn).
+		if (Rules.Variant is ChaosChessRules chaos) {
+			if (sideJustMoved == PieceColor.Black)
+				chaos.AdvanceTurn ();
+			UpdateActiveDrawbacksDisplay (chaos);
+			GD.Print ($"[Chaos] turns={chaos.TurnsSinceLastSelection}/{chaos.Interval} due={chaos.SelectionDue} active={chaos.ActiveDrawbacks.Count}");
+			if (chaos.SelectionDue && !gameOver) {
+				GD.Print ("[Chaos] Showing drawback selection panel");
+				awaitingDrawbackSelection = true;
+				ShowDrawbackSelection (chaos);
+				if (isAIGame && board.SideToMove == aiColor) {
+					MakeAIDrawbackSelection (chaos);
+				}
 			}
 		}
 	}
@@ -362,13 +385,20 @@ public partial class ChessEngine : Node2D {
 
 	private MoveAction FindMoveAction (PieceData piece, Position from, Position to,
 									   string promotionFilter = null) {
-		foreach (var primitive in piece.Moves) {
-			foreach (var action in Enumerable.ToList (primitive.GenerateMoves (board, from))) {
-				if (action.To != to) continue;
-				if (promotionFilter != null && action is PromotionAction pa
-					&& pa.PromotedToId != promotionFilter) continue;
-				if (debugMovePieces.IsToggled) return action;
-				if (Rules.IsLegal (board, action, piece.Color)) return action;
+		// Use GenerateLegalMoves so drawback filters (Chaos Chess) are respected.
+		foreach (var action in Rules.GenerateLegalMoves (board, piece.Color)) {
+			if (action.From != from || action.To != to) continue;
+			if (promotionFilter != null && action is PromotionAction pa
+				&& pa.PromotedToId != promotionFilter) continue;
+			return action;
+		}
+		// Debug mode bypass — raw piece moves, ignoring filters.
+		if (debugMovePieces.IsToggled) {
+			foreach (var primitive in piece.Moves) {
+				foreach (var action in Enumerable.ToList (primitive.GenerateMoves (board, from))) {
+					if (action.To != to) continue;
+					return action;
+				}
 			}
 		}
 		return null;
@@ -471,20 +501,79 @@ public partial class ChessEngine : Node2D {
 			drawbackPanel.QueueFree ();
 		}
 
+		// Pause the clock while choosing.
+		clock?.Pause ();
+
+		// Timer scales with game time: 10% of base time, clamped to 5–30s.
+		double selectionTime = 15.0;
+		if (config.TimePreset != TimeControlPreset.None)
+			selectionTime = Math.Clamp (config.BaseTimeSeconds * 0.1, 5.0, 30.0);
+
 		var options = DrawbackRegistry.GetRandom (3, chaos.DefaultTimer, rng);
 		drawbackPanel = new DrawbackSelectionPanel ();
-		drawbackPanel.Build (options);
+		drawbackPanel.Build (options, selectionTime);
 		drawbackPanel.DrawbackChosen += drawback => {
 			chaos.ApplyDrawback (drawback, board);
+			GD.Print ($"[Chaos] Applied: {drawback.Name} ({drawback.RemainingTurns} turns)");
 			awaitingDrawbackSelection = false;
 			drawbackPanel.GetParent ()?.RemoveChild (drawbackPanel);
 			drawbackPanel.QueueFree ();
 			drawbackPanel = null;
+			clock?.Resume ();
+			// Refresh visuals for instant-effect drawbacks (e.g., BishopKnightSwap).
+			RebuildViewsFromBoard ();
+			UpdateActiveDrawbacksDisplay (chaos);
 			UpdateStatusLabel ();
 		};
 
-		var canvasLayer = GetNode<CanvasLayer> ("Camera2D/CanvasLayer");
-		canvasLayer.AddChild (drawbackPanel);
+		var section = GetNodeOrNull<VBoxContainer> ("%DrawbackSection");
+		if (section != null) {
+			section.AddChild (drawbackPanel);
+		} else {
+			var canvasLayer = GetNode<CanvasLayer> ("Camera2D/CanvasLayer");
+			canvasLayer.AddChild (drawbackPanel);
+		}
+	}
+
+	private readonly List<Node> activeDrawbackLabels = new ();
+
+	private void UpdateActiveDrawbacksDisplay (ChaosChessRules chaos) {
+		// Clear old labels.
+		foreach (var node in activeDrawbackLabels) {
+			node.GetParent ()?.RemoveChild (node);
+			node.QueueFree ();
+		}
+		activeDrawbackLabels.Clear ();
+
+		var section = GetNodeOrNull<VBoxContainer> ("%DrawbackSection");
+		if (section == null || chaos.ActiveDrawbacks.Count == 0) return;
+
+		var header = new Label { Text = "Active Rules (both players):" };
+		header.AddThemeFontSizeOverride ("font_size", 13);
+		header.AddThemeColorOverride ("font_color", new Color (1f, 0.85f, 0.3f));
+		section.AddChild (header);
+		activeDrawbackLabels.Add (header);
+
+		foreach (var db in chaos.ActiveDrawbacks) {
+			string timer = db.IsPermanent ? "permanent" : $"{db.RemainingTurns} turns left";
+			var label = new Label {
+				Text = $"  {db.Name} — {timer}",
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			};
+			label.AddThemeFontSizeOverride ("font_size", 12);
+			label.AddThemeColorOverride ("font_color", new Color (0.75f, 0.75f, 0.75f));
+			section.AddChild (label);
+			activeDrawbackLabels.Add (label);
+
+			var desc = new Label {
+				Text = $"    {db.Description}",
+				AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			};
+			desc.AddThemeFontSizeOverride ("font_size", 11);
+			desc.AddThemeColorOverride ("font_color", new Color (0.55f, 0.55f, 0.55f));
+			section.AddChild (desc);
+			activeDrawbackLabels.Add (desc);
+		}
 	}
 
 	// ====================== NETWORK MESSAGE HANDLING ======================
@@ -728,16 +817,15 @@ public partial class ChessEngine : Node2D {
 		if (piece == null) return;
 
 		AddHighlightRect (from, new Color (0.95f, 0.85f, 0.25f, 0.35f));
-		foreach (var primitive in piece.Moves) {
-			foreach (var action in Enumerable.ToList (primitive.GenerateMoves (board, from))) {
-				if (!Rules.IsLegal (board, action, piece.Color)) continue;
-				bool isCapture = action is CaptureMove || action is EnPassantCaptureAction
-								 || (action is PromotionAction pa && pa.Captured != null);
-				var color = isCapture
-					? new Color (0.85f, 0.25f, 0.25f, 0.35f)
-					: new Color (0.25f, 0.80f, 0.30f, 0.35f);
-				AddHighlightRect (action.To, color);
-			}
+		// Use GenerateLegalMoves so drawback filters are reflected in highlights.
+		foreach (var action in Rules.GenerateLegalMoves (board, piece.Color)) {
+			if (action.From != from) continue;
+			bool isCapture = action is CaptureMove || action is EnPassantCaptureAction
+							 || (action is PromotionAction pa && pa.Captured != null);
+			var color = isCapture
+				? new Color (0.85f, 0.25f, 0.25f, 0.35f)
+				: new Color (0.25f, 0.80f, 0.30f, 0.35f);
+			AddHighlightRect (action.To, color);
 		}
 	}
 
