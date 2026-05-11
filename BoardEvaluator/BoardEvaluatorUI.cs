@@ -16,8 +16,7 @@ public partial class BoardEvaluatorUI : Control {
 	private OptionButton sideDropdown;
 
 	private BoardState board;
-	private readonly Panel[] squares = new Panel[64];
-	private readonly TextureRect[] pieceSprites = new TextureRect[64];
+	private readonly Button[] squares = new Button[64];
 
 	// Palette state: which piece type + color is selected for placement.
 	private string selectedPieceId;
@@ -76,34 +75,44 @@ public partial class BoardEvaluatorUI : Control {
 	// ==================== BOARD GRID ====================
 
 	private void BuildBoardGrid () {
+		boardGrid.AddThemeConstantOverride ("h_separation", 0);
+		boardGrid.AddThemeConstantOverride ("v_separation", 0);
+
 		for (int rank = 7; rank >= 0; rank--) {
 			for (int file = 0; file < 8; file++) {
 				int idx = rank * 8 + file;
-				var panel = new Panel {
-					CustomMinimumSize = new Vector2 (1, 1),
+				var btn = new Button {
+					CustomMinimumSize = new Vector2 (40, 40),
 					SizeFlagsHorizontal = SizeFlags.ExpandFill,
 					SizeFlagsVertical = SizeFlags.ExpandFill,
+					ExpandIcon = true,
+					Flat = false,
+					FocusMode = FocusModeEnum.None,
 				};
 
-				var style = new StyleBoxFlat {
-					BgColor = ((file + rank) % 2 == 0) ? darkColor : lightColor,
+				var bgColor = ((file + rank) % 2 == 0) ? darkColor : lightColor;
+				var normalStyle = new StyleBoxFlat {
+					BgColor = bgColor,
+					CornerRadiusTopLeft = 0, CornerRadiusTopRight = 0,
+					CornerRadiusBottomLeft = 0, CornerRadiusBottomRight = 0,
 				};
-				panel.AddThemeStyleboxOverride ("panel", style);
-
-				var sprite = new TextureRect {
-					ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
-					StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-					AnchorsPreset = (int) LayoutPreset.FullRect,
-					MouseFilter = MouseFilterEnum.Ignore,
+				var hoverStyle = new StyleBoxFlat {
+					BgColor = new Color (bgColor.R + 0.05f, bgColor.G + 0.05f, bgColor.B + 0.05f),
 				};
-				panel.AddChild (sprite);
+				var pressedStyle = new StyleBoxFlat {
+					BgColor = new Color (bgColor.R - 0.05f, bgColor.G - 0.05f, bgColor.B - 0.05f),
+				};
+				btn.AddThemeStyleboxOverride ("normal", normalStyle);
+				btn.AddThemeStyleboxOverride ("hover", hoverStyle);
+				btn.AddThemeStyleboxOverride ("pressed", pressedStyle);
+				btn.AddThemeStyleboxOverride ("focus", normalStyle);
+				btn.AddThemeStyleboxOverride ("disabled", normalStyle);
 
 				int capturedIdx = idx;
-				panel.GuiInput += ev => OnSquareInput (ev, capturedIdx);
+				btn.GuiInput += ev => OnSquareInput (ev, capturedIdx);
 
-				boardGrid.AddChild (panel);
-				squares[idx] = panel;
-				pieceSprites[idx] = sprite;
+				boardGrid.AddChild (btn);
+				squares[idx] = btn;
 			}
 		}
 	}
@@ -286,12 +295,11 @@ public partial class BoardEvaluatorUI : Control {
 				var piece = board?.GetPiece (file, rank);
 				if (piece != null) {
 					var texPath = $"res://Assets/Pieces/ChessPieces/{piece.Color}{piece.Id}.png";
-					if (ResourceLoader.Exists (texPath))
-						pieceSprites[idx].Texture = ResourceLoader.Load<Texture2D> (texPath);
-					else
-						pieceSprites[idx].Texture = null;
+					squares[idx].Icon = ResourceLoader.Exists (texPath)
+						? ResourceLoader.Load<Texture2D> (texPath)
+						: null;
 				} else {
-					pieceSprites[idx].Texture = null;
+					squares[idx].Icon = null;
 				}
 			}
 		}

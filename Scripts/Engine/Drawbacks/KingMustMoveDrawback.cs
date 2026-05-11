@@ -8,8 +8,7 @@ public class KingMustMoveDrawback : Drawback {
 
 	public override IEnumerable<MoveAction> FilterMoves (BoardState board, PieceColor side,
 		List<MoveAction> moves) {
-		var kingMoves = moves.Where (a => GetMover (a)?.HasTag ("royal") == true).ToList ();
-		return kingMoves.Count > 0 ? kingMoves : moves;
+		return moves.Where (a => GetMover (a)?.HasTag ("royal") == true).ToList ();
 	}
 
 	private static PieceData GetMover (MoveAction a) => a switch {

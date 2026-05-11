@@ -22,6 +22,9 @@ public static class MoveFactories {
 		MoveRegistry.Register (new EnPassantCaptureMoveFactory ());
 		MoveRegistry.Register (new PromotionMoveFactory ());
 		MoveRegistry.Register (new CastlingMoveFactory ());
+		MoveRegistry.Register (new TeleportMoveFactory ());
+		MoveRegistry.Register (new RangedAttackFactory ());
+		MoveRegistry.Register (new SwapMoveFactory ());
 	}
 
 	private static int Int (IReadOnlyDictionary<string, object> p, string key) {
@@ -124,6 +127,34 @@ public static class MoveFactories {
 				requirePathClear: Bool (p, "requirePathClear", true),
 				requireSelfPathSafe: Bool (p, "requireSelfPathSafe", true),
 				requireNeitherMoved: Bool (p, "requireNeitherMoved", true)
+			);
+	}
+
+	private static int IntOpt (IReadOnlyDictionary<string, object> p, string key, int fallback) {
+		if (p.TryGetValue (key, out var v) && v != null)
+			return Convert.ToInt32 (v);
+		return fallback;
+	}
+
+	public class TeleportMoveFactory : IMoveFactory {
+		public string Name => "TeleportMove";
+		public IMove Create (IReadOnlyDictionary<string, object> p) =>
+			new TeleportMove (IntOpt (p, "range", 0));
+	}
+
+	public class RangedAttackFactory : IMoveFactory {
+		public string Name => "RangedAttack";
+		public IMove Create (IReadOnlyDictionary<string, object> p) =>
+			new RangedAttack (IntOpt (p, "range", 2));
+	}
+
+	public class SwapMoveFactory : IMoveFactory {
+		public string Name => "SwapMove";
+		public IMove Create (IReadOnlyDictionary<string, object> p) =>
+			new SwapMove (
+				range: IntOpt (p, "range", 0),
+				withEnemies: Bool (p, "withEnemies", false),
+				withFriendlies: Bool (p, "withFriendlies", true)
 			);
 	}
 }

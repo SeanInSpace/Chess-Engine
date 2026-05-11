@@ -14,7 +14,6 @@ public class SquareColorRestrictionDrawback : Drawback {
 
 	public override IEnumerable<MoveAction> FilterMoves (BoardState board, PieceColor side,
 		List<MoveAction> moves) {
-		var filtered = moves.Where (a => (a.To.X + a.To.Y) % 2 == RequiredParity).ToList ();
-		return filtered.Count > 0 ? filtered : moves;
+		return moves.Where (a => (a.To.X + a.To.Y) % 2 == RequiredParity).ToList ();
 	}
 }

@@ -434,7 +434,13 @@ public partial class ChessEngine : Node2D {
 	// ====================== AI ======================
 
 	private void MakeAIMove () {
+		bool debug = debugMovePieces != null && debugMovePieces.IsToggled;
+		var sw = debug ? System.Diagnostics.Stopwatch.StartNew () : null;
 		var chosen = ChessAI.ChooseMove (board, aiColor, config.AiDifficulty, rng);
+		if (debug && sw != null) {
+			sw.Stop ();
+			GD.Print ($"[AI] difficulty={config.AiDifficulty} thinking time={sw.ElapsedMilliseconds}ms move={(chosen != null ? $"{chosen.From}->{chosen.To}" : "null")}");
+		}
 		if (chosen == null) return;
 		ExecuteMove (chosen);
 	}
@@ -511,7 +517,8 @@ public partial class ChessEngine : Node2D {
 
 		var options = DrawbackRegistry.GetRandom (3, chaos.DefaultTimer, rng);
 		drawbackPanel = new DrawbackSelectionPanel ();
-		drawbackPanel.Build (options, selectionTime);
+		// Whoever's turn it is to move picks the drawback.
+		drawbackPanel.Build (options, selectionTime, board.SideToMove);
 		drawbackPanel.DrawbackChosen += drawback => {
 			chaos.ApplyDrawback (drawback, board);
 			GD.Print ($"[Chaos] Applied: {drawback.Name} ({drawback.RemainingTurns} turns)");

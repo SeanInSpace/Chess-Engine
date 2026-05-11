@@ -14,19 +14,36 @@ public partial class DrawbackSelectionPanel : VBoxContainer {
 	private List<Drawback> options;
 	private readonly Random rng = new ();
 
-	public void Build (List<Drawback> drawbackOptions, double timerSeconds = 15.0) {
+	public void Build (List<Drawback> drawbackOptions, double timerSeconds = 15.0,
+			PieceColor? chooser = null) {
 		options = drawbackOptions;
 		timeRemaining = timerSeconds;
 
 		AddThemeConstantOverride ("separation", 4);
 
+		var headerText = chooser.HasValue
+			? $"{chooser.Value} chooses a Rule!"
+			: "Choose a Rule!";
 		var header = new Label {
-			Text = "Choose a Rule!",
+			Text = headerText,
 			HorizontalAlignment = HorizontalAlignment.Center,
 		};
 		header.AddThemeFontSizeOverride ("font_size", 15);
-		header.AddThemeColorOverride ("font_color", new Color (1f, 0.85f, 0.3f));
+		var headerColor = chooser == PieceColor.Black
+			? new Color (0.9f, 0.7f, 1f)
+			: new Color (1f, 0.85f, 0.3f);
+		header.AddThemeColorOverride ("font_color", headerColor);
 		AddChild (header);
+
+		if (chooser.HasValue) {
+			var subtext = new Label {
+				Text = "(Applies to BOTH players)",
+				HorizontalAlignment = HorizontalAlignment.Center,
+			};
+			subtext.AddThemeFontSizeOverride ("font_size", 11);
+			subtext.AddThemeColorOverride ("font_color", new Color (0.65f, 0.65f, 0.65f));
+			AddChild (subtext);
+		}
 
 		timerLabel = new Label {
 			HorizontalAlignment = HorizontalAlignment.Center,

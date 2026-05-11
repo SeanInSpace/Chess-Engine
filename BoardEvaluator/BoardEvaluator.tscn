@@ -85,12 +85,16 @@ text = "Load"
 [node name="BoardAspect" type="AspectRatioContainer" parent="Margin/Columns/LeftPanel"]
 layout_mode = 2
 size_flags_vertical = 3
+ratio = 1.0
+stretch_mode = 2
 
 [node name="BoardGrid" type="GridContainer" parent="Margin/Columns/LeftPanel/BoardAspect"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_constants/h_separation = 0
+theme_override_constants/v_separation = 0
 columns = 8
 
 [node name="PaletteRow" type="HBoxContainer" parent="Margin/Columns/LeftPanel"]

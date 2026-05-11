@@ -44,6 +44,17 @@ public static class MoveSchemas {
 			new PropertySchema ("requireSelfPathSafe", "bool", true, false),
 			new PropertySchema ("requireNeitherMoved", "bool", true, false),
 		},
+		["TeleportMove"] = new[] {
+			new PropertySchema ("range", "int", 0, false), // 0 = unlimited
+		},
+		["RangedAttack"] = new[] {
+			new PropertySchema ("range", "int", 2),
+		},
+		["SwapMove"] = new[] {
+			new PropertySchema ("range", "int", 0, false),
+			new PropertySchema ("withEnemies", "bool", false, false),
+			new PropertySchema ("withFriendlies", "bool", true, false),
+		},
 	};
 
 	public static PropertySchema[] For (string moveName) {
@@ -64,6 +75,9 @@ public static class MoveSchemas {
 		["EnPassantCapture"] = "En passant capture rule (Pawn-specific).",
 		["PromotionMove"] = "Promote on reaching the back rank (Pawn-specific).",
 		["CastlingMove"] = "Castle with a partner piece (King+Rook style).",
+		["TeleportMove"] = "Jump to any empty square within range. Set range to 0 for unlimited.",
+		["RangedAttack"] = "Capture enemy piece at distance without moving. Range = max chebyshev distance.",
+		["SwapMove"] = "Swap positions with another piece. Configure range and friendly/enemy targets.",
 	};
 
 	public static string DescriptionFor (string moveName) {

@@ -18,13 +18,57 @@ public static class Rules {
 
 	public static bool IsSquareAttackedBy (BoardState board, Position square, PieceColor attacker) {
 		var pieces = board.AllPieces ().Where (p => p.Color == attacker).ToList ();
+		bool variantActive = Variant != null && VariantModifiesMoves ();
+
+		if (!variantActive) {
+			// Standard fast path: check piece primitives' attack squares.
+			foreach (var piece in pieces) {
+				foreach (var primitive in piece.Moves) {
+					foreach (var attacked in primitive.GenerateAttackedSquares (board, piece.Position)) {
+						if (attacked == square) return true;
+					}
+				}
+			}
+			return false;
+		}
+
+		// Variant with active movement modifiers: use drawback-filtered moves
+		// as the source of truth so removed attack patterns don't cause false
+		// checks and added patterns DO cause real checks.
+		var allCandidates = new List<MoveAction> ();
 		foreach (var piece in pieces) {
 			foreach (var primitive in piece.Moves) {
-				foreach (var attacked in primitive.GenerateAttackedSquares (board, piece.Position)) {
-					if (attacked == square) return true;
+				if (primitive is CastlingMove) continue;
+				allCandidates.AddRange (primitive.GenerateMoves (board, piece.Position));
+			}
+		}
+		var filtered = Variant.FilterCandidates (board, attacker, allCandidates) ?? allCandidates;
+		foreach (var move in filtered) {
+			if (move.To == square) return true;
+		}
+
+		// For EMPTY target squares only, also check standard attack squares.
+		// Capture-style primitives (pawn diagonal, knight L) don't generate
+		// moves on empty squares, but their attacks are still valid (covers
+		// "this square is threatened" queries used by castling-through-check).
+		if (board.GetPiece (square) == null) {
+			foreach (var piece in pieces) {
+				foreach (var primitive in piece.Moves) {
+					foreach (var attacked in primitive.GenerateAttackedSquares (board, piece.Position)) {
+						if (attacked == square) return true;
+					}
 				}
 			}
 		}
+
+		return false;
+	}
+
+	// Returns true only if the active variant currently has movement-altering
+	// state (e.g., active drawbacks in Chaos Chess). Avoids the cost of path 2
+	// for variants that don't modify moves.
+	private static bool VariantModifiesMoves () {
+		if (Variant is ChaosChessRules chaos) return chaos.ActiveDrawbacks.Count > 0;
 		return false;
 	}
 

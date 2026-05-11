@@ -8,8 +8,8 @@ public class OnlyPawnsDrawback : Drawback {
 
 	public override IEnumerable<MoveAction> FilterMoves (BoardState board, PieceColor side,
 		List<MoveAction> moves) {
-		var pawnMoves = moves.Where (IsPawnMove).ToList ();
-		return pawnMoves.Count > 0 ? pawnMoves : moves; // if no pawn moves, allow anything
+		// No per-drawback fallback — Rules.GenerateLegalMoves handles it.
+		return moves.Where (IsPawnMove).ToList ();
 	}
 
 	private static bool IsPawnMove (MoveAction a) {
