@@ -15,6 +15,12 @@ public class PieceData {
 	public int MoveCount { get; private set; }
 	public bool HasMoved => MoveCount > 0;
 
+	// Neutral pieces (walls, traps, ducks, summons) belong to no side
+	// for tactical purposes. They cannot put kings in check, and either
+	// color can capture them. Stored with one of the two Colors for
+	// rendering convenience but treated specially by the rules layer.
+	public bool IsNeutral => HasTag ("neutral");
+
 	// Material value in centipawns. Auto-estimated from moveset when not
 	// explicitly declared in the piece JSON definition.
 	public int Value { get; }
@@ -22,6 +28,10 @@ public class PieceData {
 	public HashSet<string> Tags { get; } = new (StringComparer.OrdinalIgnoreCase);
 
 	public List<IMove> Moves { get; } = new ();
+
+	// RPG-style abilities (fireball, resurrect, summon, etc.) attached to
+	// this piece. Empty for traditional chess pieces.
+	public List<IAbility> Abilities { get; } = new ();
 
 	public PieceData (string id, PieceColor color, Position position, int value = 0) {
 		if (string.IsNullOrWhiteSpace (id))

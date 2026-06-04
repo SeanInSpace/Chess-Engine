@@ -20,6 +20,20 @@ public class BoardState {
 	// Incremented after Black's move. Used by Chaos Chess to time drawback triggers.
 	public int FullMoveCount { get; set; } = 1;
 
+	// Chronological log of every captured piece. Resurrection effects pop
+	// from this list; the original capture's Undo pushes back. Each entry
+	// is added by RemoveEffect.Apply and popped by RemoveEffect.Undo.
+	public List<CapturedPieceRecord> Graveyard { get; } = new ();
+
+	// Per-piece "uses remaining" counter for abilities like
+	// once-per-game teleport. Keyed by (piece, abilityId).
+	public Dictionary<(PieceData piece, string key), int> AbilityCharges { get; } = new ();
+
+	// Chronological list of all applied actions. Conditional abilities
+	// (e.g. "if you captured last turn") read this. ChessEngine appends
+	// after each real game move; AI search does NOT touch this list.
+	public List<MoveAction> History { get; } = new ();
+
 	private readonly PieceData[,] grid;
 
 	public BoardState (int width = 8, int height = 8) {

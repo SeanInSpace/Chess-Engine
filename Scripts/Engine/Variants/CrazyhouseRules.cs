@@ -9,6 +9,7 @@ public class CrazyhouseRules : IVariantRules {
 	public string DisplayName => "Crazyhouse";
 	public string StartingFen => null;
 	public bool CheckDetectionEnabled => true;
+	public bool AllowKingCapture => false;
 	public bool UsesReserves => true;
 	public bool RequiresSecondPhase (BoardState board) => false;
 

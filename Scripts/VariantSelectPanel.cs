@@ -32,6 +32,7 @@ public partial class VariantSelectPanel : VBoxContainer {
 			("Crazyhouse", "Crazyhouse", "Drop captured pieces back onto the board"),
 			("DuckChess", "Duck Chess", "Place a blocking duck after each move"),
 			("ChaosChess", "Chaos Chess", "Players impose zany rules on each other"),
+			("FogOfWar", "Fog of War", "Only see squares your pieces can reach; kings can be captured"),
 		};
 
 		var grid = new GridContainer { Columns = 1 };

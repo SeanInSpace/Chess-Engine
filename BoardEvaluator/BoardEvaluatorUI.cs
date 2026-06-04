@@ -86,9 +86,13 @@ public partial class BoardEvaluatorUI : Control {
 					SizeFlagsHorizontal = SizeFlags.ExpandFill,
 					SizeFlagsVertical = SizeFlags.ExpandFill,
 					ExpandIcon = true,
+					IconAlignment = HorizontalAlignment.Center,
 					Flat = false,
 					FocusMode = FocusModeEnum.None,
 				};
+				// Theme overrides shrink the icon below the full button area
+				// so pieces don't touch their square edges.
+				btn.AddThemeConstantOverride ("icon_max_width", 32);
 
 				var bgColor = ((file + rank) % 2 == 0) ? darkColor : lightColor;
 				var normalStyle = new StyleBoxFlat {
@@ -217,13 +221,21 @@ public partial class BoardEvaluatorUI : Control {
 				int fromRank = dragFromIndex / 8;
 				var fromPos = new Position (fromFile, fromRank);
 
-				if (idx != dragFromIndex) {
+				// Godot's GuiInput captures release events on the SAME Control
+				// that received the press — so `idx` here is always the source
+				// square, never the drop target. Use global mouse position to
+				// find the actual destination square the user released on.
+				var dropIdx = FindSquareUnderMouse ();
+				if (dropIdx >= 0 && dropIdx != dragFromIndex) {
+					int toFile = dropIdx % 8;
+					int toRank = dropIdx / 8;
+					var dropPos = new Position (toFile, toRank);
 					var piece = board.GetPiece (fromPos);
 					if (piece != null) {
 						board.SetPiece (fromPos, null);
-						board.SetPiece (pos, null);
-						var moved = PieceLibrary.Instantiate (piece.Id, piece.Color, pos);
-						board.SetPiece (pos, moved);
+						board.SetPiece (dropPos, null);
+						var moved = PieceLibrary.Instantiate (piece.Id, piece.Color, dropPos);
+						board.SetPiece (dropPos, moved);
 					}
 				}
 
@@ -267,6 +279,19 @@ public partial class BoardEvaluatorUI : Control {
 			dragGhost.QueueFree ();
 			dragGhost = null;
 		}
+	}
+
+	// Returns the board-grid index (0..63) the global mouse is currently
+	// over, or -1 if not over any square. Used by drag-release to find
+	// the real drop target (GuiInput captures release on the source).
+	private int FindSquareUnderMouse () {
+		var globalMouse = GetGlobalMousePosition ();
+		for (int i = 0; i < squares.Length; i++) {
+			if (squares[i] == null) continue;
+			var rect = squares[i].GetGlobalRect ();
+			if (rect.HasPoint (globalMouse)) return i;
+		}
+		return -1;
 	}
 
 	// ==================== BOARD SYNC ====================

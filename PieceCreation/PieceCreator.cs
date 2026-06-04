@@ -549,6 +549,8 @@ public partial class PieceCreator : Control {
 		}
 
 		try {
+			// Build a temporary definition and run it through BalanceAnalyzer.
+			// The Analyzer registers/unregisters its own staging entry.
 			var moveDicts = CollectMoves ();
 			var json = JsonSerializer.Serialize (new Dictionary<string, object> {
 				["id"] = "__estimate__",
@@ -559,10 +561,13 @@ public partial class PieceCreator : Control {
 
 			PieceLibrary.LoadFromJson (json);
 			PieceValueEstimator.ResetCache ();
-			int cp = PieceValueEstimator.EstimateValue ("__estimate__");
-			float display = cp / 100f;
-			valueLabel.Text = $"~{display:F1}  ({cp} centipawns)";
+			var report = BalanceAnalyzer.Analyze ("__estimate__");
 			PieceLibrary.Unregister ("__estimate__");
+
+			var text = $"~{report.DisplayValue:F1}  ({report.CentipawnValue} cp)";
+			if (report.Warnings.Count > 0)
+				text += "  ⚠ " + string.Join (", ", report.Warnings);
+			valueLabel.Text = text;
 		} catch {
 			valueLabel.Text = "—";
 		}
@@ -613,12 +618,18 @@ public partial class PieceCreator : Control {
 
 		DirAccess.MakeDirRecursiveAbsolute ("user://pieces");
 		var path = $"user://pieces/{id}.json";
-		using var f = FileAccess.Open (path, FileAccess.ModeFlags.Write);
-		if (f == null) {
-			ShowFeedback ($"Failed to write {path}", false);
-			return;
+		// Explicit scope so the file handle is fully flushed and closed
+		// before PieceLibrary.Initialize re-reads it. `using var` would
+		// hold the handle until the end of the method, causing the
+		// reader to see an empty file.
+		{
+			using var f = FileAccess.Open (path, FileAccess.ModeFlags.Write);
+			if (f == null) {
+				ShowFeedback ($"Failed to write {path}", false);
+				return;
+			}
+			f.StoreString (json);
 		}
-		f.StoreString (json);
 
 		ShowFeedback ($"Saved → {path}", true);
 		GD.Print ($"PieceCreator: saved {path}\n{json}");

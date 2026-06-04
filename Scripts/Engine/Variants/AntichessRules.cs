@@ -6,6 +6,7 @@ public class AntichessRules : IVariantRules {
 	public string DisplayName => "Antichess";
 	public string StartingFen => null; // standard position, but kings lose royal tag
 	public bool CheckDetectionEnabled => false; // no check concept
+	public bool AllowKingCapture => true; // kings have no special status
 	public bool UsesReserves => false;
 	public bool RequiresSecondPhase (BoardState board) => false;
 

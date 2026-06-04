@@ -21,6 +21,11 @@ public class PieceDefinition {
 	// Composable IMove primitives this piece carries.
 	public MoveSpec[] Moves { get; set; } = Array.Empty<MoveSpec> ();
 
+	// RPG-style abilities (resurrect, ranged attack, summon walls, etc.).
+	// Parallel to Moves — abilities produce MoveAction objects too, so they
+	// flow through the same legal-move pipeline.
+	public AbilitySpec[] Abilities { get; set; } = Array.Empty<AbilitySpec> ();
+
 	// Material value in centipawns (100 = 1 pawn). When 0 (the default),
 	// PieceLibrary auto-estimates the value from the moveset via
 	// PieceValueEstimator. Set explicitly in JSON to override the estimate.

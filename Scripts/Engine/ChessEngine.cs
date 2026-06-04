@@ -85,6 +85,14 @@ public partial class ChessEngine : Node2D {
 	private bool isViewingHistory;
 	private Label historyLabel;
 
+	// --- fog of war overlay ---
+	// 64 ColorRect tiles, one per board square. Hidden by default; shown on
+	// squares the active observer cannot see when the Fog of War variant is
+	// active. The fog tiles sit at ZIndex 3 so they cover pieces (Z=2) and
+	// highlights (Z=1). Opponent piece views on non-visible squares are also
+	// hidden directly (so they don't show through e.g. promotion sprite calls).
+	private readonly ColorRect[,] fogTiles = new ColorRect[BoardLength, BoardLength];
+
 	// --- constants ---
 	private const int SquareSize = 34;
 	private const int PieceOffset = 17;
@@ -121,6 +129,8 @@ public partial class ChessEngine : Node2D {
 		if (!PieceLibrary.IsInitialized) PieceLibrary.Initialize ();
 		board = Fen.Parse (startingFEN);
 		BuildPieceViews ();
+		BuildFogOverlay ();
+		RefreshFog ();
 
 		// --- scene-defined UI ---
 		debugMovePieces = GetNode<DebugMovePieces> ("%DebugToggle");
@@ -297,10 +307,19 @@ public partial class ChessEngine : Node2D {
 	// ====================== MOVE EXECUTION ======================
 
 	private void ExecuteMove (MoveAction action) {
-		// Defensive: if this move captures a royal piece, the game should
-		// have ended at checkmate. End it now as a safety net.
+		// King capture handling:
+		//   - Variants like Fog of War / Antichess legitimately allow this
+		//     and the game ends when a king dies.
+		//   - Other variants treat king capture as a bug — the game should
+		//     have ended at checkmate first.
+		bool variantAllowsKingCapture = Rules.Variant != null && Rules.Variant.AllowKingCapture;
 		foreach (var removed in action.Removals) {
 			if (removed.HasTag ("royal")) {
+				if (variantAllowsKingCapture) {
+					ApplyAction (action);
+					EndGame ($"{board.SideToMove} wins — king captured!", GameStatus.Checkmate);
+					return;
+				}
 				GD.PrintErr ($"[BUG] King captured! {action.From}→{action.To} by {board.SideToMove}. This should not happen.");
 				EndGame ($"{board.SideToMove} wins — king captured.", GameStatus.Checkmate);
 				return;
@@ -337,6 +356,8 @@ public partial class ChessEngine : Node2D {
 	// Called after the normal move (and second phase if applicable) to finish the turn.
 	private void CompleteMove (MoveAction action, PieceColor sideJustMoved) {
 		board.SwitchSide ();
+		// In hot-seat Fog of War, the observer flips with side to move — refresh.
+		RefreshFog ();
 
 		if (clock != null) {
 			clock.SwitchSide (sideJustMoved);
@@ -429,6 +450,7 @@ public partial class ChessEngine : Node2D {
 			}
 			view.Position = BoardToScreen (newPos.X, newPos.Y);
 		}
+		RefreshFog ();
 	}
 
 	// ====================== AI ======================
@@ -753,6 +775,8 @@ public partial class ChessEngine : Node2D {
 		gameOver = true;
 		statusLabel.Text = message;
 		clock?.Stop ();
+		// Reveal full board on game end (Fog of War only — no-op otherwise).
+		RefreshFog ();
 	}
 
 	// ====================== CHAT ======================
@@ -979,6 +1003,7 @@ public partial class ChessEngine : Node2D {
 			// Use a temporary mapping — we don't update the real board.
 			views[piece] = view;
 		}
+		RefreshFog ();
 	}
 
 	private void RebuildViewsFromBoard () {
@@ -988,6 +1013,7 @@ public partial class ChessEngine : Node2D {
 		}
 		views.Clear ();
 		BuildPieceViews ();
+		RefreshFog ();
 	}
 
 	private void UpdateHistoryLabel () {
@@ -1047,6 +1073,71 @@ public partial class ChessEngine : Node2D {
 		notationLabel.AppendText (string.Join ("\n", moveHistory));
 	}
 
+	// ====================== FOG OF WAR ======================
+
+	// Build 64 ColorRect tiles up front. They're hidden until needed — the
+	// per-frame cost when the variant is not Fog of War is zero (visibility
+	// short-circuits out in RefreshFog).
+	private void BuildFogOverlay () {
+		var fogColor = new Color (0.03f, 0.03f, 0.08f, 0.92f);
+		for (int x = 0; x < BoardLength; x++) {
+			for (int y = 0; y < BoardLength; y++) {
+				var tile = new ColorRect {
+					Size = new Vector2 (SquareSize, SquareSize),
+					Color = fogColor,
+					ZIndex = 3,
+					Visible = false,
+					MouseFilter = Control.MouseFilterEnum.Ignore,
+				};
+				AddChild (tile);
+				fogTiles[x, y] = tile;
+			}
+		}
+	}
+
+	// Who's "viewing" the board for fog purposes?
+	//   - Network: the local player (you never see the opponent's fog).
+	//   - Local AI: the human player.
+	//   - Local hot-seat: the side to move (fog swaps every turn).
+	private PieceColor GetFogObserver () {
+		if (isNetworkGame) return localColor;
+		if (isAIGame) return localColor;
+		return board.SideToMove;
+	}
+
+	// Update fog tile visibility + piece view visibility based on the active
+	// observer's visible-square set. Called after every state change.
+	private void RefreshFog () {
+		if (fogTiles[0, 0] == null) return; // overlay not built yet
+
+		bool fogActive = Rules.Variant is FogOfWarRules;
+		// Lift fog when reviewing past states or after the game ends — both
+		// are analysis contexts where hiding information is counterproductive.
+		if (fogActive && !isViewingHistory && !gameOver) {
+			var fogRules = (FogOfWarRules) Rules.Variant;
+			var observer = GetFogObserver ();
+			var visible = fogRules.VisibleSquares (board, observer);
+
+			for (int x = 0; x < BoardLength; x++) {
+				for (int y = 0; y < BoardLength; y++) {
+					var tile = fogTiles[x, y];
+					var screen = BoardToScreen (x, y);
+					tile.Position = new Vector2 (screen.X - PieceOffset, screen.Y - PieceOffset);
+					tile.Visible = !visible.Contains (new Position (x, y));
+				}
+			}
+			// Hide enemy pieces that sit on non-visible squares.
+			foreach (var (piece, view) in views)
+				view.Visible = visible.Contains (piece.Position);
+		} else {
+			// Hide all fog tiles, show every piece view.
+			for (int x = 0; x < BoardLength; x++)
+				for (int y = 0; y < BoardLength; y++)
+					fogTiles[x, y].Visible = false;
+			foreach (var (_, view) in views) view.Visible = true;
+		}
+	}
+
 	// ====================== VIEWS ======================
 
 	private void BuildPieceViews () {
@@ -1084,6 +1175,8 @@ public partial class ChessEngine : Node2D {
 			view.Position = BoardToScreen (piece.Position.X, piece.Position.Y);
 		ClearHighlights ();
 		if (selectedPiecePosition.HasValue) ShowHighlights (selectedPiecePosition.Value);
+		// Fog tile positions depend on whiteAtBottom — re-place them.
+		RefreshFog ();
 	}
 
 	public PieceColor GetCurrentPlayer () => board.SideToMove;

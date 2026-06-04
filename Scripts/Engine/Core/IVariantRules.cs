@@ -20,6 +20,14 @@ public interface IVariantRules {
 	// Is standard check detection enabled? False for Antichess.
 	bool CheckDetectionEnabled { get; }
 
+	// May a king be captured outright (instead of the game ending at
+	// checkmate)? True for Fog of War (you can't see if you're in check)
+	// and Antichess (kings have no special status). When true:
+	//   - Moves that leave the own king in check are still LEGAL.
+	//   - Losing your king ends the game (handled by CheckStatus).
+	//   - The king-capture safety guard in ChessEngine is bypassed.
+	bool AllowKingCapture { get; }
+
 	// Does this variant use piece reserves? (Crazyhouse)
 	bool UsesReserves { get; }
 

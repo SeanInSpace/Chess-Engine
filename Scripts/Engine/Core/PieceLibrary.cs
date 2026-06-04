@@ -137,6 +137,7 @@ public static class PieceLibrary {
 		var piece = new PieceData (def.Id, color, pos, 0);
 		foreach (var tag in def.Tags) piece.Tags.Add (tag);
 		foreach (var spec in def.Moves) piece.AddMove (spec.Build ());
+		foreach (var aspec in def.Abilities) piece.Abilities.Add (aspec.Build ());
 		return piece;
 	}
 
@@ -152,6 +153,7 @@ public static class PieceLibrary {
 		var piece = new PieceData (def.Id, color, pos, value);
 		foreach (var tag in def.Tags) piece.Tags.Add (tag);
 		foreach (var spec in def.Moves) piece.AddMove (spec.Build ());
+		foreach (var aspec in def.Abilities) piece.Abilities.Add (aspec.Build ());
 		return piece;
 	}
 

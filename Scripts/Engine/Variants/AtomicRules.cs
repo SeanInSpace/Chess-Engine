@@ -14,6 +14,7 @@ public class AtomicRules : IVariantRules {
 	public string DisplayName => "Atomic Chess";
 	public string StartingFen => null;
 	public bool CheckDetectionEnabled => true;
+	public bool AllowKingCapture => false;
 	public bool UsesReserves => false;
 	public bool RequiresSecondPhase (BoardState board) => false;
 

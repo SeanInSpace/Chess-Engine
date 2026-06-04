@@ -17,7 +17,11 @@ public static class Rules {
 		color == PieceColor.White ? PieceColor.Black : PieceColor.White;
 
 	public static bool IsSquareAttackedBy (BoardState board, Position square, PieceColor attacker) {
-		var pieces = board.AllPieces ().Where (p => p.Color == attacker).ToList ();
+		// Neutral pieces (walls, ducks, summons) never threaten — they block
+		// movement but don't put kings in check.
+		var pieces = board.AllPieces ()
+			.Where (p => p.Color == attacker && !p.IsNeutral)
+			.ToList ();
 		bool variantActive = Variant != null && VariantModifiesMoves ();
 
 		if (!variantActive) {
@@ -98,16 +102,34 @@ public static class Rules {
 		var variantLegal = Variant?.IsLegal (board, action, side);
 		if (variantLegal.HasValue) return variantLegal.Value;
 
+		// Variants where the king can be captured (Fog of War, Antichess)
+		// skip the self-check filter — every pseudo-legal move is legal.
+		if (Variant != null && Variant.AllowKingCapture) return true;
+
 		// Standard: not legal if it leaves own royal in check.
 		return !IsInSelfCheck (board, action, side);
 	}
 
 	public static IEnumerable<MoveAction> GenerateCandidateMoves (BoardState board, PieceColor side) {
-		var pieces = board.AllPieces ().Where (p => p.Color == side).ToList ();
+		// Neutral pieces don't move on their own — they're placed/managed by
+		// abilities and variant rules.
+		var pieces = board.AllPieces ()
+			.Where (p => p.Color == side && !p.IsNeutral)
+			.ToList ();
 		foreach (var piece in pieces) {
+			// Traditional move primitives.
 			foreach (var primitive in piece.Moves) {
 				foreach (var action in primitive.GenerateMoves (board, piece.Position)) {
 					yield return action;
+				}
+			}
+			// RPG-style abilities. Each ability enumerates its own targets
+			// and creates a MoveAction per target, feeding into the same
+			// IsLegal / drawback / AI pipeline.
+			foreach (var ability in piece.Abilities) {
+				foreach (var target in ability.ValidTargets (board, piece, piece.Position)) {
+					var action = ability.CreateAction (board, piece, piece.Position, target);
+					if (action != null) yield return action;
 				}
 			}
 		}

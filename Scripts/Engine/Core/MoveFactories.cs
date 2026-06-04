@@ -25,6 +25,7 @@ public static class MoveFactories {
 		MoveRegistry.Register (new TeleportMoveFactory ());
 		MoveRegistry.Register (new RangedAttackFactory ());
 		MoveRegistry.Register (new SwapMoveFactory ());
+		MoveRegistry.Register (new CompoundLeapMoveFactory ());
 	}
 
 	private static int Int (IReadOnlyDictionary<string, object> p, string key) {
@@ -156,5 +157,24 @@ public static class MoveFactories {
 				withEnemies: Bool (p, "withEnemies", false),
 				withFriendlies: Bool (p, "withFriendlies", true)
 			);
+	}
+
+	public class CompoundLeapMoveFactory : IMoveFactory {
+		public string Name => "CompoundLeapMove";
+		public IMove Create (IReadOnlyDictionary<string, object> p) {
+			var hops = new List<CompoundLeapMove.Hop> ();
+			if (p.TryGetValue ("hops", out var v) && v is object[] arr) {
+				foreach (var entry in arr) {
+					if (entry is object[] tuple && tuple.Length >= 4) {
+						hops.Add (new CompoundLeapMove.Hop (
+							Convert.ToInt32 (tuple[0]),
+							Convert.ToInt32 (tuple[1]),
+							Convert.ToBoolean (tuple[2]),
+							Convert.ToBoolean (tuple[3])));
+					}
+				}
+			}
+			return new CompoundLeapMove (hops);
+		}
 	}
 }

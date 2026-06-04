@@ -16,6 +16,9 @@ public abstract class MoveAction {
 
 	// Saved by Apply so Undo can restore it.
 	private Position? savedEnPassantTarget;
+	// Snapshot of captured pieces and the graveyard index they were
+	// inserted at, so Undo restores the graveyard exactly.
+	private List<int> graveyardInsertIndices;
 
 	protected MoveAction (Position from, Position to) {
 		From = from;
@@ -26,9 +29,37 @@ public abstract class MoveAction {
 		savedEnPassantTarget = board.EnPassantTarget;
 		board.EnPassantTarget = null; // default: clear. DoublePawnPush sets a new one.
 		ApplyCore (board);
+
+		// Centralised graveyard logging: every captured piece (from any
+		// MoveAction subclass) is recorded here in chronological order.
+		// Each piece's .Position field reflects where it died because
+		// SetPiece(null) doesn't mutate the Position field of the removed
+		// piece — only the placed piece's Position is updated.
+		graveyardInsertIndices = null;
+		foreach (var captured in Removals) {
+			if (captured == null) continue;
+			graveyardInsertIndices ??= new List<int> ();
+			int insertAt = board.Graveyard.Count;
+			graveyardInsertIndices.Add (insertAt);
+			board.Graveyard.Add (new CapturedPieceRecord (
+				captured,
+				captured.Position,
+				board.FullMoveCount,
+				captured.Color == PieceColor.White ? PieceColor.Black : PieceColor.White));
+		}
 	}
 
 	public void Undo (BoardState board) {
+		// Pop graveyard entries in reverse order (LIFO) before UndoCore
+		// puts the pieces back on the board.
+		if (graveyardInsertIndices != null) {
+			for (int i = graveyardInsertIndices.Count - 1; i >= 0; i--) {
+				int idx = graveyardInsertIndices[i];
+				if (idx < board.Graveyard.Count)
+					board.Graveyard.RemoveAt (idx);
+			}
+			graveyardInsertIndices = null;
+		}
 		UndoCore (board);
 		board.EnPassantTarget = savedEnPassantTarget;
 	}

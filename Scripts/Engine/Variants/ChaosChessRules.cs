@@ -13,6 +13,7 @@ public class ChaosChessRules : IVariantRules {
 	public string DisplayName => "Chaos Chess";
 	public string StartingFen => null;
 	public bool CheckDetectionEnabled => true;
+	public bool AllowKingCapture => false;
 	public bool UsesReserves => false;
 	public bool RequiresSecondPhase (BoardState board) => false;
 

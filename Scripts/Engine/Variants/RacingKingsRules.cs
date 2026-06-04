@@ -6,6 +6,7 @@ public class RacingKingsRules : IVariantRules {
 	public string DisplayName => "Racing Kings";
 	public string StartingFen => "8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1";
 	public bool CheckDetectionEnabled => true;
+	public bool AllowKingCapture => false;
 	public bool UsesReserves => false;
 	public bool RequiresSecondPhase (BoardState board) => false;
 

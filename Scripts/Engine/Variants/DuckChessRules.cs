@@ -10,6 +10,7 @@ public class DuckChessRules : IVariantRules {
 	public string DisplayName => "Duck Chess";
 	public string StartingFen => null;
 	public bool CheckDetectionEnabled => true;
+	public bool AllowKingCapture => false;
 	public bool UsesReserves => false;
 
 	// The duck piece is created lazily and stored here.
@@ -58,7 +59,10 @@ public class DuckChessRules : IVariantRules {
 	private void EnsureDuck () {
 		if (duckPiece != null) return;
 		// Create a minimal piece that just blocks movement. Color is irrelevant.
+		// "neutral" tag means it never attacks/checks. "duck" tag is preserved
+		// for backward compatibility and DuckChess-specific filtering.
 		duckPiece = new PieceData ("Duck", PieceColor.White, new Position (0, 0));
 		duckPiece.Tags.Add ("duck");
+		duckPiece.Tags.Add ("neutral");
 	}
 }

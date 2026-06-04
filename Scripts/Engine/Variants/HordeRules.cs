@@ -6,6 +6,7 @@ public class HordeRules : IVariantRules {
 	public string DisplayName => "Horde Chess";
 	public string StartingFen => "rnbqkbnr/pppppppp/8/1PP2PP1/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP w kq - 0 1";
 	public bool CheckDetectionEnabled => true;
+	public bool AllowKingCapture => false;
 	public bool UsesReserves => false;
 	public bool RequiresSecondPhase (BoardState board) => false;
 

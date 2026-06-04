@@ -18,6 +18,7 @@ public static class VariantFactory {
 			"crazyhouse" => new CrazyhouseRules (),
 			"duckchess" or "duck" => new DuckChessRules (),
 			"chaoschess" or "chaos" => new ChaosChessRules (),
+			"fogofwar" or "fog" or "darkchess" => new FogOfWarRules (),
 			_ => new StandardRules (),
 		};
 	}
