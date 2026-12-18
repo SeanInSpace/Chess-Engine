@@ -1,38 +1,35 @@
-using System;
 using System.Collections.Generic;
-using Godot;
+using System.Linq;
 
-/// <summary>
-/// Implements a non-sliding forward move (e.g., for a Pawn's initial two-square move).
-/// The piece moves a fixed distance forward to an empty square.
-/// </summary>
+// Pawn-style forward push. Direction is determined by the moving piece's
+// color (white = +Y, black = -Y) since white starts at low Y. Stops at the
+// first occupied square (no capture). Pure movement — no attacks.
+//
+// Skips the back rank — reaching the back rank requires promotion, which is
+// handled by PromotionMove.
 public class ForwardMove : IMove {
-	private readonly int _distance;
+	private readonly int distance;
 
 	public ForwardMove (int distance) {
-		// We can keep this simple, as a forward move will always be at least 1.
-		_distance = distance;
+		this.distance = distance;
 	}
 
-	/// <summary>
-	/// Generates the valid forward move from a given starting position.
-	/// </summary>
-	public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
-		// 1. Determine the forward direction based on the piece's color.
-		PlayerColor pieceColor = piece.GetColor ();
-		int direction = (pieceColor == PlayerColor.White) ? -1 : 1; // White moves towards lower Y, Black towards higher Y.
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
 
-		// 2. Calculate the single potential target square.
-		var targetPos = new Vector2I (startPos.X, startPos.Y + (direction * _distance));
+		int forward = mover.Color == PieceColor.White ? +1 : -1;
+		int backRank = mover.Color == PieceColor.White ? board.Height - 1 : 0;
 
-		// 3. Validate the target position.
-		// Is the target on the board?
-		if (engine.IsValidBoardPosition (targetPos.X, targetPos.Y)) {
-			// Is the target square empty?
-			if (engine.GetPiece (targetPos.X, targetPos.Y) == null) {
-				// 4. If all checks pass, this is a valid move.
-				yield return targetPos;
-			}
+		for (int step = 1; step <= distance; step++) {
+			var target = from.Offset (0, forward * step);
+			if (!board.InBounds (target)) yield break;
+			if (target.Y == backRank) yield break; // promotion territory
+			if (board.GetPiece (target) != null) yield break;
+			yield return new SimpleMove (from, target, mover);
 		}
 	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
 }

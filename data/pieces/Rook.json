@@ -1,0 +1,9 @@
+{
+	"id": "Rook",
+	"fenChar": "R",
+	"tags": ["castle-partner"],
+	"moves": [
+		{ "type": "OrthogonalMove", "distance": 8 },
+		{ "type": "OrthogonalCapture", "distance": 8 }
+	]
+}

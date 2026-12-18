@@ -1,45 +1,127 @@
 [gd_scene load_steps=2 format=3 uid="uid://bslifc53ly5ia"]
 
-[sub_resource type="Theme" id="Theme_mij0s"]
+[ext_resource type="Script" path="res://Scripts/MainMenu.cs" id="1_menu"]
 
-[node name="Control" type="Control"]
+[node name="MainMenu" type="Control"]
 layout_mode = 3
-anchors_preset = 0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_menu")
 
-[node name="RichTextLabel" type="RichTextLabel" parent="."]
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.08, 0.1, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Root" type="VBoxContainer" parent="Center"]
 layout_mode = 2
-offset_left = 459.0
-offset_top = 35.0
-offset_right = 559.0
-offset_bottom = 60.0
-scale = Vector2(3, 3)
-text = "Chess 2.0"
+theme_override_constants/separation = 12
 
-[node name="Button" type="Button" parent="."]
+[node name="TitleSpacer" type="Control" parent="Center/Root"]
 layout_mode = 2
-offset_left = 425.0
-offset_top = 125.0
-offset_right = 725.0
-offset_bottom = 225.0
-theme = SubResource("Theme_mij0s")
+custom_minimum_size = Vector2(0, 10)
 
-[node name="Button2" type="Button" parent="."]
+[node name="Title" type="Label" parent="Center/Root"]
 layout_mode = 2
-offset_left = 425.0
-offset_top = 250.0
-offset_right = 725.0
-offset_bottom = 350.0
+theme_override_font_sizes/font_size = 52
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+horizontal_alignment = 1
+text = "Chess Engine"
 
-[node name="Button3" type="Button" parent="."]
+[node name="ButtonSpacer" type="Control" parent="Center/Root"]
 layout_mode = 2
-offset_left = 425.0
-offset_top = 375.0
-offset_right = 725.0
-offset_bottom = 475.0
+custom_minimum_size = Vector2(0, 20)
 
-[node name="Button4" type="Button" parent="."]
-layout_mode = 0
-offset_left = 425.0
-offset_top = 500.0
-offset_right = 725.0
-offset_bottom = 600.0
+[node name="ButtonColumn" type="VBoxContainer" parent="Center/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LocalGameBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Local Game"
+
+[node name="OnlineGameBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Online Game"
+
+[node name="PlayAIBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Play vs AI"
+
+[node name="PieceCreationBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Piece Creation"
+
+[node name="BoardEvalBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Board Evaluator"
+
+[node name="SettingsBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Settings"
+
+[node name="ExitBtn" type="Button" parent="Center/Root/ButtonColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(320, 44)
+theme_override_font_sizes/font_size = 19
+text = "Exit"
+
+[node name="MessageLabel" type="Label" parent="Center/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(400, 20)
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.4, 1, 0.5, 1)
+horizontal_alignment = 1
+
+[node name="VersionLabel" type="Label" parent="."]
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -120.0
+offset_top = -30.0
+offset_right = -10.0
+grow_horizontal = 0
+grow_vertical = 0
+theme_override_font_sizes/font_size = 12
+theme_override_colors/font_color = Color(0.35, 0.35, 0.38, 1)
+horizontal_alignment = 2
+text = "v0.1.0"

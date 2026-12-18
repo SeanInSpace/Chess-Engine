@@ -1,19 +1,36 @@
-using System;
-using System.Collections.Generic; // Added using directive
-using Godot;
+using System.Collections.Generic;
+using System.Linq;
 
-public class OrthogonalMove : BaseSlidingMove, IMove {
-  public OrthogonalMove (int distance) : base (distance) { }
+// Slides any number of squares (up to `distance`) along a single axis to an
+// empty square. No capture — pair with OrthogonalCapture.
+//
+// Pure movement primitive: threatens no squares (attack/defense is the
+// capture primitive's job).
+public class OrthogonalMove : IMove {
+	private static readonly (int dx, int dy)[] Directions = {
+		(1, 0), (-1, 0), (0, 1), (0, -1)
+	};
 
-  public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
-    var directions = new Vector2I[] { new Vector2I (0, 1), new Vector2I (0, -1), new Vector2I (1, 0), new Vector2I (-1, 0) };
-    foreach (var direction in directions) {
-      for (int i = 1; i <= _maxDistance; i++) {
-        var targetPos = startPos + direction * i;
-        if (!engine.IsValidBoardPosition (targetPos.X, targetPos.Y)) break;
-        if (engine.GetPiece (targetPos.X, targetPos.Y) != null) break;
-        yield return targetPos;
-      }
-    }
-  }
+	private readonly int distance;
+
+	public OrthogonalMove (int distance) {
+		this.distance = distance;
+	}
+
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
+
+		foreach (var (dx, dy) in Directions) {
+			for (int step = 1; step <= distance; step++) {
+				var target = from.Offset (dx * step, dy * step);
+				if (!board.InBounds (target)) break;
+				if (board.GetPiece (target) != null) break; // blocked
+				yield return new SimpleMove (from, target, mover);
+			}
+		}
+	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
 }

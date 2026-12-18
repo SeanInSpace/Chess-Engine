@@ -1,22 +1,44 @@
-using System;
 using System.Collections.Generic;
-using Godot;
+using System.Linq;
 
-/// <summary>
-/// Implements a pawn's initial two-square move. This is a non-sliding move.
-/// </summary>
+// First-move-only multi-square forward push (the pawn's two-square jump).
+// Emits a DoublePawnPushAction instead of a SimpleMove so the en-passant
+// target is set on the board.
 public class InitialForwardVerticalMove : IMove {
-	public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
-		PlayerColor pieceColor = piece.GetColor ();
-		int forwardDirection = (pieceColor == PlayerColor.White) ? -1 : 1;
+	private readonly int distance;
 
-		var pathPos = new Vector2I (startPos.X, startPos.Y + forwardDirection);
-		var targetPos = new Vector2I (startPos.X, startPos.Y + (forwardDirection * 2));
-
-		if (engine.IsValidBoardPosition (targetPos.X, targetPos.Y) &&
-			engine.GetPiece (pathPos.X, pathPos.Y) == null &&
-			engine.GetPiece (targetPos.X, targetPos.Y) == null) {
-			yield return targetPos;
-		}
+	public InitialForwardVerticalMove (int distance) {
+		this.distance = distance;
 	}
+
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
+		if (mover.MoveCount > 0) yield break;
+
+		// Must be on the home rank for the piece's color. This prevents
+		// FEN-placed pawns on non-starting ranks from double-jumping (they
+		// have MoveCount=0 but aren't actually unmoved).
+		int startRank = mover.Color == PieceColor.White ? 1 : board.Height - 2;
+		if (from.Y != startRank) yield break;
+
+		int forward = mover.Color == PieceColor.White ? +1 : -1;
+
+		// Path including destination must be entirely empty.
+		for (int step = 1; step <= distance; step++) {
+			var sq = from.Offset (0, forward * step);
+			if (!board.InBounds (sq)) yield break;
+			if (board.GetPiece (sq) != null) yield break;
+		}
+
+		var target = from.Offset (0, forward * distance);
+		// The skipped square is one step forward from origin (where the pawn
+		// "passed through"). This becomes the en-passant target.
+		var skipped = from.Offset (0, forward);
+
+		yield return new DoublePawnPushAction (from, target, mover, skipped);
+	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
 }

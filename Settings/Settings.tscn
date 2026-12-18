@@ -1,0 +1,204 @@
+[gd_scene load_steps=2 format=3 uid="uid://dsettings001"]
+
+[ext_resource type="Script" path="res://Settings/Settings.cs" id="1_script"]
+
+[node name="Settings" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_script")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.08, 0.08, 0.1, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 60
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 60
+theme_override_constants/margin_bottom = 20
+
+[node name="Scroll" type="ScrollContainer" parent="Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Root" type="VBoxContainer" parent="Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(600, 0)
+theme_override_constants/separation = 10
+
+[node name="Header" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/Scroll/Root/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 32
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "Settings"
+
+[node name="Spacer" type="Control" parent="Margin/Scroll/Root/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackButton" type="Button" parent="Margin/Scroll/Root/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(140, 36)
+text = "Back to Menu"
+
+[node name="Sep0" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="DisplayLabel" type="Label" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Display"
+
+[node name="FullscreenCheck" type="CheckBox" parent="Margin/Scroll/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Fullscreen"
+
+[node name="ResolutionRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ResLabel" type="Label" parent="Margin/Scroll/Root/ResolutionRow"]
+layout_mode = 2
+text = "Resolution:"
+
+[node name="ResolutionDropdown" type="OptionButton" parent="Margin/Scroll/Root/ResolutionRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+
+[node name="VSyncCheck" type="CheckBox" parent="Margin/Scroll/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "V-Sync"
+
+[node name="Sep1" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="AudioLabel" type="Label" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Audio"
+
+[node name="VolumeRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="VolLabel" type="Label" parent="Margin/Scroll/Root/VolumeRow"]
+layout_mode = 2
+text = "Master Volume:"
+
+[node name="VolumeSlider" type="HSlider" parent="Margin/Scroll/Root/VolumeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(200, 0)
+max_value = 100.0
+value = 80.0
+
+[node name="VolumeValue" type="Label" parent="Margin/Scroll/Root/VolumeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(40, 0)
+text = "80%"
+
+[node name="Sep2" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="GameplayLabel" type="Label" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Gameplay"
+
+[node name="HintsCheck" type="CheckBox" parent="Margin/Scroll/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Show legal-move highlights"
+
+[node name="FlipCheck" type="CheckBox" parent="Margin/Scroll/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Auto-flip board per turn (local games)"
+
+[node name="DifficultyRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DiffLabel" type="Label" parent="Margin/Scroll/Root/DifficultyRow"]
+layout_mode = 2
+text = "AI Difficulty:"
+
+[node name="DifficultyDropdown" type="OptionButton" parent="Margin/Scroll/Root/DifficultyRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(160, 0)
+
+[node name="Sep3" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="BoardLabel" type="Label" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Board Colors"
+
+[node name="LightRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="LightLabel" type="Label" parent="Margin/Scroll/Root/LightRow"]
+layout_mode = 2
+text = "Light squares:"
+
+[node name="LightPicker" type="ColorPickerButton" parent="Margin/Scroll/Root/LightRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(60, 30)
+
+[node name="DarkRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DarkLabel" type="Label" parent="Margin/Scroll/Root/DarkRow"]
+layout_mode = 2
+text = "Dark squares:"
+
+[node name="DarkPicker" type="ColorPickerButton" parent="Margin/Scroll/Root/DarkRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(60, 30)
+
+[node name="Sep4" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="ResetButton" type="Button" parent="Margin/Scroll/Root"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 36)
+text = "Reset to Defaults"

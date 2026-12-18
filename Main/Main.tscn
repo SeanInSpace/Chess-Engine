@@ -1,46 +1,165 @@
-[gd_scene load_steps=7 format=3 uid="uid://mdggxb0c7nc4"]
+[gd_scene format=3 uid="uid://mdggxb0c7nc4"]
 
-[ext_resource type="Script" uid="uid://d4co4dgvsh02c" path="res://Scripts/Engine/ChessEngine.cs" id="1_ji4js"]
-[ext_resource type="Script" uid="uid://mdy7lk73ggf8" path="res://Scripts/Engine/CameraController.cs" id="2_0hf41"]
-[ext_resource type="Script" uid="uid://cc0165joualdq" path="res://Scripts/Engine/UI Scripts/DebugMovePieces.cs" id="3_biv5v"]
-[ext_resource type="Script" uid="uid://8734coekmajq" path="res://Scripts/Engine/UI Scripts/ToggleWhiteAI.cs" id="4_6aewd"]
-[ext_resource type="Script" uid="uid://gm1frvocerlq" path="res://Scripts/Engine/UI Scripts/ToggleBlackAI.cs" id="5_u2i7p"]
-[ext_resource type="PackedScene" uid="uid://dltth7k8vybbs" path="res://Main/ChessBoard.tscn" id="6_u2i7p"]
+[ext_resource type="Script" uid="uid://b3w378tvdnf5f" path="res://Scripts/Engine/ChessEngine.cs" id="1_ji4js"]
+[ext_resource type="Script" uid="uid://u2l10nfmfp4y" path="res://Scripts/Engine/CameraController.cs" id="2_0hf41"]
+[ext_resource type="Script" uid="uid://c4pybnf3rrrsa" path="res://Scripts/Engine/UI Scripts/DebugMovePieces.cs" id="3_biv5v"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_ji4js")
 
 [node name="Camera2D" type="Camera2D" parent="."]
 position = Vector2(576, 324)
-rotation = 0.226893
 script = ExtResource("2_0hf41")
-ChessBoardNodePath = NodePath("../ChessBoard")
 
 [node name="CanvasLayer" type="CanvasLayer" parent="Camera2D"]
 
-[node name="GridContainer" type="GridContainer" parent="Camera2D/CanvasLayer"]
-offset_left = 1078.0
-offset_top = 28.0
-offset_right = 1122.0
-offset_bottom = 136.0
+[node name="TopLeft" type="VBoxContainer" parent="Camera2D/CanvasLayer"]
+anchors_preset = 0
+offset_left = 20.0
+offset_top = 10.0
+offset_right = 300.0
+offset_bottom = 100.0
+theme_override_constants/separation = 2
 
-[node name="DebugMovePieces" type="CheckButton" parent="Camera2D/CanvasLayer/GridContainer"]
+[node name="StatusLabel" type="Label" parent="Camera2D/CanvasLayer/TopLeft"]
+unique_name_in_owner = true
 layout_mode = 2
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 20
+text = ""
+
+[node name="WhiteClockLabel" type="Label" parent="Camera2D/CanvasLayer/TopLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ""
+
+[node name="BlackClockLabel" type="Label" parent="Camera2D/CanvasLayer/TopLeft"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = ""
+
+[node name="SidePanel" type="PanelContainer" parent="Camera2D/CanvasLayer"]
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = 10.0
+offset_right = -10.0
+offset_bottom = -10.0
+grow_horizontal = 0
+grow_vertical = 2
+
+[node name="SidePanelStyle" type="ColorRect" parent="Camera2D/CanvasLayer/SidePanel"]
+layout_mode = 2
+color = Color(0.12, 0.12, 0.14, 0.85)
+
+[node name="Margin" type="MarginContainer" parent="Camera2D/CanvasLayer/SidePanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="VBox" type="VBoxContainer" parent="Camera2D/CanvasLayer/SidePanel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ToggleRow" type="HBoxContainer" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="DebugToggle" type="CheckButton" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/ToggleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Debug"
 script = ExtResource("3_biv5v")
 
-[node name="CheckButton2" type="CheckButton" parent="Camera2D/CanvasLayer/GridContainer"]
+[node name="HintsToggle" type="CheckButton" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/ToggleRow"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Hints"
+
+[node name="MenuButton" type="Button" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Menu"
+
+[node name="Sep1" type="HSeparator" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
 layout_mode = 2
 
-[node name="WhiteAI" type="CheckButton" parent="Camera2D/CanvasLayer/GridContainer"]
+[node name="NotationScroll" type="ScrollContainer" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+unique_name_in_owner = true
 layout_mode = 2
-script = ExtResource("4_6aewd")
+size_flags_vertical = 3
+custom_minimum_size = Vector2(0, 120)
 
-[node name="BlackAI" type="CheckButton" parent="Camera2D/CanvasLayer/GridContainer"]
+[node name="NotationLabel" type="RichTextLabel" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/NotationScroll"]
+unique_name_in_owner = true
 layout_mode = 2
-script = ExtResource("5_u2i7p")
+size_flags_horizontal = 3
+bbcode_enabled = true
+fit_content = true
+scroll_following = true
+theme_override_font_sizes/normal_font_size = 14
 
-[node name="ChessBoard" parent="." instance=ExtResource("6_u2i7p")]
+[node name="Sep2" type="HSeparator" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+layout_mode = 2
 
-[connection signal="toggled" from="Camera2D/CanvasLayer/GridContainer/DebugMovePieces" to="Camera2D/CanvasLayer/GridContainer/DebugMovePieces" method="OnToggled"]
-[connection signal="toggled" from="Camera2D/CanvasLayer/GridContainer/WhiteAI" to="Camera2D/CanvasLayer/GridContainer/WhiteAI" method="OnToggled"]
-[connection signal="toggled" from="Camera2D/CanvasLayer/GridContainer/BlackAI" to="Camera2D/CanvasLayer/GridContainer/BlackAI" method="OnToggled"]
+[node name="HistoryRow" type="HBoxContainer" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="FirstBtn" type="Button" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/HistoryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = "<<"
+
+[node name="PrevBtn" type="Button" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/HistoryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = "<"
+
+[node name="HistoryLabel" type="Label" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/HistoryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+theme_override_font_sizes/font_size = 13
+horizontal_alignment = 1
+text = "0/0"
+
+[node name="NextBtn" type="Button" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/HistoryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = ">"
+
+[node name="LastBtn" type="Button" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox/HistoryRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(32, 28)
+text = ">>"
+
+[node name="Sep3" type="HSeparator" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="DrawbackSection" type="VBoxContainer" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Sep4" type="HSeparator" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+layout_mode = 2
+
+[node name="NetworkSection" type="VBoxContainer" parent="Camera2D/CanvasLayer/SidePanel/Margin/VBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[connection signal="toggled" from="Camera2D/CanvasLayer/SidePanel/Margin/VBox/ToggleRow/DebugToggle" to="Camera2D/CanvasLayer/SidePanel/Margin/VBox/ToggleRow/DebugToggle" method="OnToggled"]

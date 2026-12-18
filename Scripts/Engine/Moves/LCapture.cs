@@ -1,21 +1,37 @@
-using System;
-using System.Collections.Generic; // Added using directive
-using Godot;
-public class LCapture : IMove {
-  public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
-    var offsets = new Vector2I[] {
-      new Vector2I (1, 2), new Vector2I (1, -2), new Vector2I (-1, 2), new Vector2I (-1, -2),
-      new Vector2I (2, 1), new Vector2I (2, -1), new Vector2I (-2, 1), new Vector2I (-2, -1)
-    };
+using System.Collections.Generic;
 
-    foreach (var offset in offsets) {
-      var targetPos = startPos + offset;
-      if (engine.IsValidBoardPosition (targetPos.X, targetPos.Y)) {
-        var targetPiece = engine.GetPiece (targetPos.X, targetPos.Y);
-        if (targetPiece != null && targetPiece.GetColor () != piece.GetColor ()) {
-          yield return targetPos;
-        }
-      }
-    }
-  }
+// Knight-style L-shape jump capturing an enemy piece. Pairs with LMove.
+//
+// Attacks every in-bounds L-shape square regardless of occupancy — like the
+// pawn capture, knight diagonals are threatened squares even when empty.
+public class LCapture : IMove {
+	private readonly int legA;
+	private readonly int legB;
+
+	public LCapture (int legA, int legB) {
+		this.legA = legA;
+		this.legB = legB;
+	}
+
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
+
+		foreach (var (dx, dy) in LMove.LShapeOffsets (legA, legB)) {
+			var target = from.Offset (dx, dy);
+			if (!board.InBounds (target)) continue;
+			var occupant = board.GetPiece (target);
+			if (occupant == null) continue;
+			if (occupant.Color != mover.Color) {
+				yield return new CaptureMove (from, target, mover, occupant);
+			}
+		}
+	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) {
+		foreach (var (dx, dy) in LMove.LShapeOffsets (legA, legB)) {
+			var target = from.Offset (dx, dy);
+			if (board.InBounds (target)) yield return target;
+		}
+	}
 }

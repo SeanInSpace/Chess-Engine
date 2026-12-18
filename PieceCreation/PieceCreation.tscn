@@ -1,0 +1,236 @@
+[gd_scene load_steps=2 format=3 uid="uid://biom6mead6ys7"]
+
+[ext_resource type="Script" path="res://PieceCreation/PieceCreator.cs" id="1_editor"]
+
+[node name="PieceCreation" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_editor")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.1, 0.1, 0.12, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 20
+
+[node name="Scroll" type="ScrollContainer" parent="Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Root" type="VBoxContainer" parent="Margin/Scroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(700, 0)
+theme_override_constants/separation = 12
+
+[node name="Header" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/Scroll/Root/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "Piece Creator"
+
+[node name="Spacer" type="Control" parent="Margin/Scroll/Root/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackButton" type="Button" parent="Margin/Scroll/Root/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back to Menu"
+
+[node name="Sep1" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="NameSection" type="VBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="NameLabel" type="Label" parent="Margin/Scroll/Root/NameSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Identity"
+
+[node name="NameRow" type="HBoxContainer" parent="Margin/Scroll/Root/NameSection"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="NameHint" type="Label" parent="Margin/Scroll/Root/NameSection/NameRow"]
+layout_mode = 2
+text = "Name / ID:"
+
+[node name="NameField" type="LineEdit" parent="Margin/Scroll/Root/NameSection/NameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+placeholder_text = "e.g. Champion"
+
+[node name="Spacer" type="Control" parent="Margin/Scroll/Root/NameSection/NameRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FenHint" type="Label" parent="Margin/Scroll/Root/NameSection/NameRow"]
+layout_mode = 2
+text = "FEN char:"
+
+[node name="FenField" type="LineEdit" parent="Margin/Scroll/Root/NameSection/NameRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(40, 0)
+max_length = 1
+placeholder_text = "C"
+
+[node name="Sep2" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="TagSection" type="VBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TagLabel" type="Label" parent="Margin/Scroll/Root/TagSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Tags"
+
+[node name="TagRow" type="HBoxContainer" parent="Margin/Scroll/Root/TagSection"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RoyalCheck" type="CheckBox" parent="Margin/Scroll/Root/TagSection/TagRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "royal"
+
+[node name="CastlePartnerCheck" type="CheckBox" parent="Margin/Scroll/Root/TagSection/TagRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "castle-partner"
+
+[node name="Spacer" type="Control" parent="Margin/Scroll/Root/TagSection/TagRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CustomHint" type="Label" parent="Margin/Scroll/Root/TagSection/TagRow"]
+layout_mode = 2
+text = "Custom:"
+
+[node name="CustomTagsField" type="LineEdit" parent="Margin/Scroll/Root/TagSection/TagRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+placeholder_text = "tag1, tag2"
+
+[node name="Sep3" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="MoveSection" type="VBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="MovesHeader" type="HBoxContainer" parent="Margin/Scroll/Root/MoveSection"]
+layout_mode = 2
+
+[node name="MovesLabel" type="Label" parent="Margin/Scroll/Root/MoveSection/MovesHeader"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Moves"
+
+[node name="Spacer" type="Control" parent="Margin/Scroll/Root/MoveSection/MovesHeader"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="AddMoveButton" type="Button" parent="Margin/Scroll/Root/MoveSection/MovesHeader"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "+ Add Move"
+
+[node name="MoveList" type="VBoxContainer" parent="Margin/Scroll/Root/MoveSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Sep4" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="ValueRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ValueHint" type="Label" parent="Margin/Scroll/Root/ValueRow"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.7, 0.7, 0.7, 1)
+text = "Estimated AI Value:"
+
+[node name="ValueLabel" type="Label" parent="Margin/Scroll/Root/ValueRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.4, 1, 0.6, 1)
+text = "—"
+
+[node name="Sep5" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="SaveRow" type="HBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SaveButton" type="Button" parent="Margin/Scroll/Root/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(160, 40)
+text = "Save Piece"
+
+[node name="Spacer" type="Control" parent="Margin/Scroll/Root/SaveRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="FeedbackLabel" type="Label" parent="Margin/Scroll/Root/SaveRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.4, 1, 0.4, 1)
+text = ""
+
+[node name="Sep6" type="HSeparator" parent="Margin/Scroll/Root"]
+layout_mode = 2
+
+[node name="CustomPiecesSection" type="VBoxContainer" parent="Margin/Scroll/Root"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="CustomLabel" type="Label" parent="Margin/Scroll/Root/CustomPiecesSection"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.85, 0.85, 0.85, 1)
+text = "Custom Pieces"
+
+[node name="CustomPieceList" type="VBoxContainer" parent="Margin/Scroll/Root/CustomPiecesSection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4

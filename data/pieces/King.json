@@ -1,0 +1,12 @@
+{
+	"id": "King",
+	"fenChar": "K",
+	"tags": ["royal"],
+	"moves": [
+		{ "type": "OrthogonalMove", "distance": 1 },
+		{ "type": "OrthogonalCapture", "distance": 1 },
+		{ "type": "DiagonalMove", "distance": 1 },
+		{ "type": "DiagonalCapture", "distance": 1 },
+		{ "type": "CastlingMove", "partnerTag": "castle-partner", "selfDistance": 2 }
+	]
+}

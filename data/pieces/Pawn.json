@@ -1,0 +1,12 @@
+{
+	"id": "Pawn",
+	"fenChar": "P",
+	"tags": [],
+	"moves": [
+		{ "type": "ForwardMove", "distance": 1 },
+		{ "type": "InitialForwardVerticalMove", "distance": 2 },
+		{ "type": "ForwardDiagonalCapture", "distance": 1 },
+		{ "type": "EnPassantCapture" },
+		{ "type": "PromotionMove" }
+	]
+}

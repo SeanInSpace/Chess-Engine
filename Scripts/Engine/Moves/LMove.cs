@@ -1,18 +1,43 @@
-using System;
 using System.Collections.Generic;
-using Godot;
-public class LMove : IMove {
-  public IEnumerable<Vector2I> GenerateValidMoves (Vector2I startPos, ChessPiece piece, ChessEngine engine) {
-    var offsets = new Vector2I[] {
-      new Vector2I (1, 2), new Vector2I (1, -2), new Vector2I (-1, 2), new Vector2I (-1, -2),
-      new Vector2I (2, 1), new Vector2I (2, -1), new Vector2I (-2, 1), new Vector2I (-2, -1)
-    };
+using System.Linq;
 
-    foreach (var offset in offsets) {
-      var targetPos = startPos + offset;
-      if (engine.IsValidBoardPosition (targetPos.X, targetPos.Y) && engine.GetPiece (targetPos.X, targetPos.Y) == null) {
-        yield return targetPos;
-      }
-    }
-  }
+// Knight-style L-shape jump to an empty square. Parameters are the two leg
+// lengths, so the same primitive serves variants (camels = (3,1), zebras =
+// (3,2), etc.). Pure movement — no attacks (LCapture is the attack twin).
+public class LMove : IMove {
+	private readonly int legA;
+	private readonly int legB;
+
+	public LMove (int legA, int legB) {
+		this.legA = legA;
+		this.legB = legB;
+	}
+
+	public IEnumerable<MoveAction> GenerateMoves (BoardState board, Position from) {
+		var mover = board.GetPiece (from);
+		if (mover == null) yield break;
+
+		foreach (var (dx, dy) in LShapeOffsets (legA, legB)) {
+			var target = from.Offset (dx, dy);
+			if (!board.InBounds (target)) continue;
+			if (board.GetPiece (target) != null) continue;
+			yield return new SimpleMove (from, target, mover);
+		}
+	}
+
+	public IEnumerable<Position> GenerateAttackedSquares (BoardState board, Position from) =>
+		Enumerable.Empty<Position> ();
+
+	internal static IEnumerable<(int dx, int dy)> LShapeOffsets (int a, int b) {
+		yield return (+a, +b);
+		yield return (+a, -b);
+		yield return (-a, +b);
+		yield return (-a, -b);
+		if (a != b) {
+			yield return (+b, +a);
+			yield return (+b, -a);
+			yield return (-b, +a);
+			yield return (-b, -a);
+		}
+	}
 }

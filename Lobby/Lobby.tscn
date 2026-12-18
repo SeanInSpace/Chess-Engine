@@ -1,0 +1,303 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Scripts/Lobby/Lobby.cs" id="1_lobby"]
+
+[node name="Lobby" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_lobby")
+
+[node name="BG" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.1, 0.1, 0.12, 1)
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 30
+theme_override_constants/margin_top = 15
+theme_override_constants/margin_right = 30
+theme_override_constants/margin_bottom = 15
+
+[node name="Columns" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 20
+
+[node name="LeftColumn" type="VBoxContainer" parent="Margin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="Header" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+
+[node name="Title" type="Label" parent="Margin/Columns/LeftColumn/Header"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "Online Lobby"
+
+[node name="Spacer" type="Control" parent="Margin/Columns/LeftColumn/Header"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="BackButton" type="Button" parent="Margin/Columns/LeftColumn/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Back to Menu"
+
+[node name="Sep0" type="HSeparator" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+
+[node name="HostLabel" type="Label" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+horizontal_alignment = 1
+text = "Host a Game"
+
+[node name="TransportRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TransportHint" type="Label" parent="Margin/Columns/LeftColumn/TransportRow"]
+layout_mode = 2
+text = "Transport:"
+
+[node name="TransportDropdown" type="OptionButton" parent="Margin/Columns/LeftColumn/TransportRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+
+[node name="PortRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="PortHint" type="Label" parent="Margin/Columns/LeftColumn/PortRow"]
+layout_mode = 2
+text = "Port:"
+
+[node name="PortField" type="SpinBox" parent="Margin/Columns/LeftColumn/PortRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 0)
+min_value = 1024.0
+max_value = 65535.0
+value = 9050.0
+
+[node name="ColorRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="ColorHint" type="Label" parent="Margin/Columns/LeftColumn/ColorRow"]
+layout_mode = 2
+text = "Your Color:"
+
+[node name="ColorDropdown" type="OptionButton" parent="Margin/Columns/LeftColumn/ColorRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(160, 0)
+
+[node name="TimeRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TimeHint" type="Label" parent="Margin/Columns/LeftColumn/TimeRow"]
+layout_mode = 2
+text = "Time Control:"
+
+[node name="TimeDropdown" type="OptionButton" parent="Margin/Columns/LeftColumn/TimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+
+[node name="CustomTimeRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 8
+
+[node name="BaseHint" type="Label" parent="Margin/Columns/LeftColumn/CustomTimeRow"]
+layout_mode = 2
+text = "Base (s):"
+
+[node name="BaseTimeField" type="SpinBox" parent="Margin/Columns/LeftColumn/CustomTimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+min_value = 10.0
+max_value = 3600.0
+value = 300.0
+
+[node name="IncHint" type="Label" parent="Margin/Columns/LeftColumn/CustomTimeRow"]
+layout_mode = 2
+text = "Inc (s):"
+
+[node name="IncrementField" type="SpinBox" parent="Margin/Columns/LeftColumn/CustomTimeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(80, 0)
+max_value = 60.0
+value = 3.0
+
+[node name="VariantRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="VariantHint" type="Label" parent="Margin/Columns/LeftColumn/VariantRow"]
+layout_mode = 2
+text = "Variant:"
+
+[node name="VariantDropdown" type="OptionButton" parent="Margin/Columns/LeftColumn/VariantRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 0)
+
+[node name="HostButton" type="Button" parent="Margin/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(0, 38)
+text = "Host Game"
+
+[node name="CodeRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 8
+
+[node name="CodeLabel" type="Label" parent="Margin/Columns/LeftColumn/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.3, 1, 0.4, 1)
+
+[node name="CopyButton" type="Button" parent="Margin/Columns/LeftColumn/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Copy"
+
+[node name="InviteButton" type="Button" parent="Margin/Columns/LeftColumn/CodeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Steam Invite"
+
+[node name="Sep1" type="HSeparator" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+
+[node name="JoinLabel" type="Label" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+horizontal_alignment = 1
+text = "Join a Game"
+
+[node name="JoinRow" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="JoinHint" type="Label" parent="Margin/Columns/LeftColumn/JoinRow"]
+layout_mode = 2
+text = "Lobby Code:"
+
+[node name="JoinCodeField" type="LineEdit" parent="Margin/Columns/LeftColumn/JoinRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "e.g. S-1A2B3C or E-XYZ123"
+
+[node name="JoinButton" type="Button" parent="Margin/Columns/LeftColumn/JoinRow"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(100, 0)
+text = "Join"
+
+[node name="Sep2" type="HSeparator" parent="Margin/Columns/LeftColumn"]
+layout_mode = 2
+
+[node name="StatusLabel" type="Label" parent="Margin/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.8, 0.8, 0.3, 1)
+
+[node name="ReadySection" type="HBoxContainer" parent="Margin/Columns/LeftColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+visible = false
+theme_override_constants/separation = 12
+
+[node name="ReadyButton" type="Button" parent="Margin/Columns/LeftColumn/ReadySection"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(120, 38)
+text = "Ready"
+
+[node name="ReadyStatus" type="Label" parent="Margin/Columns/LeftColumn/ReadySection"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+
+[node name="RightColumn" type="VBoxContainer" parent="Margin/Columns"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 0.7
+theme_override_constants/separation = 8
+
+[node name="ChatHeader" type="Label" parent="Margin/Columns/RightColumn"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(1, 1, 1, 1)
+text = "Chat"
+
+[node name="ChatScroll" type="ScrollContainer" parent="Margin/Columns/RightColumn"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="ChatHistory" type="RichTextLabel" parent="Margin/Columns/RightColumn/ChatScroll"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+bbcode_enabled = true
+fit_content = true
+scroll_following = true
+theme_override_font_sizes/normal_font_size = 13
+
+[node name="ChatInputRow" type="HBoxContainer" parent="Margin/Columns/RightColumn"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="ChatInput" type="LineEdit" parent="Margin/Columns/RightColumn/ChatInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Type a message..."
+
+[node name="ChatSendButton" type="Button" parent="Margin/Columns/RightColumn/ChatInputRow"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Send"
+
+[node name="Sep3" type="HSeparator" parent="Margin/Columns/RightColumn"]
+layout_mode = 2
+
+[node name="EloLabel" type="Label" parent="Margin/Columns/RightColumn"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.6, 0.6, 0.6, 1)
+text = "Rating: 1200 (unranked)"
