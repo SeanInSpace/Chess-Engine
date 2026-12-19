@@ -40,7 +40,7 @@ dotnet build "Chess Engine.csproj"
 
 The **Online Game** lobby offers two transports:
 
-- **Steam:** create a lobby and share the `S-` code, or invite a friend through Steam. The project uses Steam's test app ID 480 (`steam_appid.txt`) and ships `steam_api64.dll`. Steam only starts when you choose it, so the game runs fine without Steam installed.
+- **Steam:** create a lobby and share the `S-` code, or invite a friend through Steam. The project uses Steam's test app ID 480 (`steam_appid.txt`) and ships `steam_api64.dll`. The game connects to Steam at launch if the Steam client is running. Without it, everything else still works, including Direct Connect.
 - **Direct Connect (ENet):** host on a port (default 9050) and share the `E-` code, which encodes your IP address and port. Over the internet, the host needs the port forwarded.
 
 The host picks the color, time control and variant. Any custom pieces the host has are sent to the client before the game starts.
@@ -169,7 +169,7 @@ The `Tests` project runs the engine's pure C# code (`Core`, `Moves`, `Variants`,
 dotnet test Tests\Tests.csproj
 ```
 
-All 130 tests pass. The full run takes about 8 minutes, mostly for the perft tests.
+All 130 tests pass. A full run takes about 8 minutes, nearly all of it in the Chaos Chess self-play tests. Adding `-c Release` cuts that to about 2 minutes.
 
 ## Extending it
 
@@ -190,4 +190,3 @@ All 130 tests pass. The full run takes about 8 minutes, mostly for the perft tes
 - Fog of War isn't in the online lobby's variant list.
 - Play vs AI always puts you on White.
 - Steam lobbies use the test app ID 480.
-- The repository tracks some generated and leftover files: `Tests/bin` and `Tests/obj`, the Windows export in `data_Chess Engine_windows_x86_64/`, `.claude/settings.local.json`, several `Chess Engine.csproj.old*` backups, and older scenes such as `GameBoard.tscn`, `test.tscn` and `Main/BoardGeneration.tscn`.

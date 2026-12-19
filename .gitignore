@@ -1,2 +1,16 @@
 # Godot 4+ specific ignores
 .godot/
+
+# .NET build output
+bin/
+obj/
+
+# Godot export output
+/data_*/
+
+# Backups Godot makes when it upgrades the project file
+*.csproj.old*
+
+# Local Claude Code state
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
