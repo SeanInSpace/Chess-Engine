@@ -95,15 +95,18 @@ public partial class BoardEvaluatorUI : Control {
 				btn.AddThemeConstantOverride ("icon_max_width", 32);
 
 				var bgColor = ((file + rank) % 2 == 0) ? darkColor : lightColor;
-				var normalStyle = new StyleBoxFlat {
+				// The button keeps its own reference to each style, so release
+				// ours here. Otherwise all 192 are left to the garbage
+				// collector, which can crash the game while it is closing.
+				using var normalStyle = new StyleBoxFlat {
 					BgColor = bgColor,
 					CornerRadiusTopLeft = 0, CornerRadiusTopRight = 0,
 					CornerRadiusBottomLeft = 0, CornerRadiusBottomRight = 0,
 				};
-				var hoverStyle = new StyleBoxFlat {
+				using var hoverStyle = new StyleBoxFlat {
 					BgColor = new Color (bgColor.R + 0.05f, bgColor.G + 0.05f, bgColor.B + 0.05f),
 				};
-				var pressedStyle = new StyleBoxFlat {
+				using var pressedStyle = new StyleBoxFlat {
 					BgColor = new Color (bgColor.R - 0.05f, bgColor.G - 0.05f, bgColor.B - 0.05f),
 				};
 				btn.AddThemeStyleboxOverride ("normal", normalStyle);
