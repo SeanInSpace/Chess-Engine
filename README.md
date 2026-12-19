@@ -1,6 +1,6 @@
 # Chess Engine
 
-A chess game and variant sandbox built in Godot 4 with C#. It plays standard chess against a person or the AI, locally or online. It also supports eleven variants, Chaos Chess with its rule-changing "drawbacks", and custom pieces you design in an in-game editor.
+A chess game and variant sandbox built in Godot 4 with C#. It plays standard chess against a person or the AI, locally or online. It also supports ten variants, including Chaos Chess with its rule-changing "drawbacks", and custom pieces you design in an in-game editor.
 
 Pieces are data rather than code. Each piece is a JSON file listing the move types it uses, so the move generator, the rules, the AI and the editor all work with any piece you describe.
 
